@@ -127,7 +127,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 3.8 &middot; Nov 30, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 3.9 &middot; Nov 30, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -147,9 +147,9 @@ const DEFAULT_RULES = {
 };
 let S = load("settings", null) || { maxAge: 3, work: "All carriers", rules: DEFAULT_RULES };
 for (const c of CARRIERS) if (!S.rules[c]) S.rules[c] = DEFAULT_RULES[c];
-let BOOK = load("book", []), CRM = load("crm", {}), AIDS = load("agentids", []), AOR = load("aor", []), MISS = load("missing", []), SEEN = load("seen", {}), OVR = load("aorfix", {});
+let BOOK = load("book", []), CRM = load("crm", {}), AIDS = load("agentids", []), AOR = load("aor", []), MISS = load("missing", []), SEEN = load("seen", {}), OVR = load("aorfix", {}), MAN = load("manual", {}), NIC = load("nicedit", {}), ADDED = load("nicadd", []);
 const ovKey = (c, pol) => c + "|" + pol;
-const persist = () => { save("aorfix", OVR); save("seen", SEEN); save("settings", S); save("book", BOOK); save("crm", CRM); save("agentids", AIDS); save("aor", AOR); save("missing", MISS); };
+const persist = () => { save("manual", MAN); save("nicedit", NIC); save("nicadd", ADDED); save("aorfix", OVR); save("seen", SEEN); save("settings", S); save("book", BOOK); save("crm", CRM); save("agentids", AIDS); save("aor", AOR); save("missing", MISS); };
 
 // ======================= helpers =======================
 const pad = n => String(n).padStart(2, "0");
@@ -370,11 +370,18 @@ function compare(carrier, agents) {
       const pay = getPayment(carrier, real);
       if (!o.M && !o.N) { if (pay) { vals[12] = pay[0]; vals[13] = pay[1]; } else notes.push(`No ${carrier} payment rule for ${real} - payment left blank (add the agent in Settings)`); }
       else if (pay && aorFix && (o.M !== pay[0] || o.N !== pay[1])) notes.push(`Payment '${o.M} / ${o.N}' kept - ${real}'s upline would be '${pay[0]} / ${pay[1]}'`);
+    } else if (MAN[ovKey(carrier, o.Pol)]) {
+      // not in any portal file, but the user typed the status in by hand
+      const man = MAN[ovKey(carrier, o.Pol)], real = OVR[ovKey(carrier, o.Pol)] || o.Aor; ps = man.Status;
+      notes.push("Status entered by hand on the page" + (man.Note ? ": " + man.Note : ""));
+      if (o.K !== man.Status) { if (o.K) { notes.push(`CRM said '${o.K}'`); updated.push(`${o.Name} ${o.K} -> ${man.Status}`); } vals[10] = man.Status; }
+      if (!same(o.Aor, real)) { vals[4] = real; aorFix = true; notes.push(`CRM had Agent of Record '${o.Aor}'`); }
+      const pay = getPayment(carrier, real); if (!o.M && !o.N && pay) { vals[12] = pay[0]; vals[13] = pay[1]; }
     } else {
       const why = lastExport.has(o.Aor) ? `Missing from ${o.Aor}'s portal (export of ${lastExport.get(o.Aor)}) and not found in any other agent's portal` : `No portal export from ${o.Aor} added yet`;
       notFound.push({ O: o, Why: why }); notes.push(why);
     }
-    final.push({ O: o, Vals: vals, AorFix: aorFix, Found: found, How: how, PStatus: ps, Notes: notes });
+    final.push({ O: o, Vals: vals, AorFix: aorFix, Found: found, Manual: !f && !!MAN[ovKey(carrier, o.Pol)], How: how, PStatus: ps, Notes: notes });
   }
   let onlyPortal = [];
   // only portal customers signed on the same date(s) as this CRM file, and never one an earlier CRM file already had
@@ -389,7 +396,7 @@ function compare(carrier, agents) {
   // remember every customer of this CRM file, with its date, for the next days
   for (const o of all.filter(o => o.Car === CT)) { if (o.NN) seen.names[o.NN] = o.Sold || todayIso(); if (o.Med) seen.meds[o.Med] = o.Sold || todayIso(); }
   // result model: the CRM file as sent, every row and column, with portal results filled in
-  const ready = final.filter(q => q.Found && str(q.Vals[10]));
+  const ready = final.filter(q => (q.Found || q.Manual) && str(q.Vals[10]));
   const byRow = new Map(final.map(q => [q.O.Row, q])), foundRows = new Set(mine.filter(o => o.F).map(o => o.Row));
   let width = 20; for (const row of g) for (let c = row.length - 1; c >= width; c--) if (str(row[c])) { width = c + 1; break; }
   const model = { rows: [], width, fill: {}, comments: [], exp: ready.map(q => q.Vals[0]), name: `MAPD Final ${carrier} ${tag}.xlsx`, carrier, tag };
@@ -397,7 +404,7 @@ function compare(carrier, agents) {
     const xr = r + 1, q = byRow.get(xr);
     model.rows.push(Array.from({ length: width }, (_, c) => q && c < 20 ? q.Vals[c] : (g[r][c] ?? null)));
     if (r === 0) continue;
-    if (q && q.AorFix) model.fill[xr] = "FFC0CB"; else if (foundRows.has(xr)) model.fill[xr] = "FFFF00"; else if (q && !q.Found) model.fill[xr] = "FFE2C4";
+    if (q && q.AorFix) model.fill[xr] = "FFC0CB"; else if (q && q.Manual) model.fill[xr] = "DDEBF7"; else if (foundRows.has(xr)) model.fill[xr] = "FFFF00"; else if (q && !q.Found) model.fill[xr] = "FFE2C4";
     if (!q) continue; const o = q.O;
     if (q.Found) { if (str(q.Vals[10]) !== o.K) model.comments.push([xr, 11, (o.K ? `CRM said '${o.K}'. ` : "") + `${q.Found}'s portal: ${q.PStatus}`]); }
     else model.comments.push([xr, 11, q.Notes.join("\n")]);
@@ -408,9 +415,9 @@ function compare(carrier, agents) {
   model.comments.push([1, 1, `Copy of ${cf.name} (the CRM file itself was not changed). Yellow = found on the portal, filled in. Pink = found in a DIFFERENT agent's portal (column E shows that agent). Orange = missing from the portal. 'Export CSV' takes the changed rows, 4 columns.`]);
   // one line per CRM customer for the on-screen results
   model.view = mine.map(o => {
-    const f = o.F, b = f ? best(f.hits, o) : null, ps = b ? (b.Status || b.PortalStatus) : "";
-    const real = b ? agentOf(o, b) : "", result = !f ? "Not found" : !same(o.Aor, real) ? "Wrong Agent of Record" : "Matched";
-    return { Customer: o.Name, Policy: o.Pol, Agent: o.Aor, Seller: o.Sell, Portal: real, PortalFile: b ? b.PortalAgent : "", Edited: !!OVR[ovKey(carrier, o.Pol)], Crm: o.K, Status: ps, Result: result, Effective: o.Eff, PortalEff: b ? b.EffectiveDate : "" };
+    const f = o.F, b = f ? best(f.hits, o) : null, ps = b ? (b.Status || b.PortalStatus) : (MAN[ovKey(carrier, o.Pol)] || {}).Status || "";
+    const man = !f && MAN[ovKey(carrier, o.Pol)], real = b ? agentOf(o, b) : man ? (OVR[ovKey(carrier, o.Pol)] || o.Aor) : "", result = man ? (same(o.Aor, real) ? "Entered by hand" : "Wrong Agent of Record") : !f ? "Not found" : !same(o.Aor, real) ? "Wrong Agent of Record" : "Matched";
+    return { Customer: o.Name, Policy: o.Pol, Agent: o.Aor, Seller: o.Sell, Portal: real, PortalFile: b ? b.PortalAgent : "", Manual: !!man, Edited: !!OVR[ovKey(carrier, o.Pol)], Crm: o.K, Status: ps, Result: result, Effective: o.Eff, PortalEff: b ? b.EffectiveDate : "" };
   });
   // portal customers (same dates as this CRM file) who are not in it
   model.notInCrm = onlyPortal.map(b => ({ Customer: b.Customer, Agent: b.PortalAgent, Status: b.Status || b.PortalStatus, Signed: b.SignedDate, Effective: b.EffectiveDate }));
@@ -517,7 +524,16 @@ function tick() { const n = new Date(); $("today").textContent = `${DAYS[n.getDa
 const fmtDate = d => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ""); return m ? `${m[2]}/${m[3]}/${m[1]}` : esc(d || ""); };
 // ---------- data for the screen ----------
 function viewRows() { const out = []; for (const c of CARRIERS) { const m = RESULTS[c]; if (m && m.view && shows(c)) for (const v of m.view) out.push({ ...v, Carrier: c }); } return out; }
-function notInCrmRows() { const out = []; for (const c of CARRIERS) { const m = RESULTS[c]; if (m && m.notInCrm && shows(c)) for (const r of m.notInCrm) { const e = MISS.find(x => x.Type === "Missing from the CRM" && x.Carrier === c && x.Customer === r.Customer && x.Agent === r.Agent); out.push({ ...r, Carrier: c, Done: !!e && e.State === "Seen", I: e ? MISS.indexOf(e) : -1 }); } } return out; }
+const nicKey = (c, name, agent) => c + "|" + name + "|" + agent;
+function notInCrmRows() {
+  const out = [];
+  for (const c of CARRIERS) {
+    if (!shows(c)) continue; const m = RESULTS[c];
+    if (m && m.notInCrm) for (const r of m.notInCrm) { const k = nicKey(c, r.Customer, r.Agent), ed = NIC[k] || {}; const e = MISS.find(x => x.Type === "Missing from the CRM" && x.Carrier === c && x.Customer === r.Customer && x.Agent === r.Agent); out.push({ ...r, Carrier: c, Agent: ed.Agent || r.Agent, Status: ed.Status || r.Status, Note: ed.Note || "", Edited: !!NIC[k], Key: k, Done: !!e && e.State === "Seen", I: e ? MISS.indexOf(e) : -1 }); }
+    ADDED.forEach((a, i) => { if (a.Carrier === c) out.push({ ...a, Added: true, AI: i, Done: !!a.Done }); });
+  }
+  return out;
+}
 function missing(type) { return MISS.filter(m => m.Type === type && m.State !== "Resolved" && shows(m.Carrier)); }
 function wrongAor() { return AOR.filter(e => shows(e.Carrier)); }
 function agentRows() {
@@ -577,17 +593,17 @@ function renderPanel() {
   if (tab === "customers") {
     const rows = filterRows(viewRows().filter(r => r.Result !== "Not found"), ["Customer", "Agent", "Policy", "Portal", "Status"]).sort((a, b) => (a.Carrier + a.Agent + a.Customer).localeCompare(b.Carrier + b.Agent + b.Customer));
     p.innerHTML = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "Agent of Record (result file)", "Effective date", "Carrier Portal Status"],
-      rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${r.Result === "Wrong Agent of Record" ? `<span class="hl-red">${esc(r.Portal)}</span> <span class="muted small">CRM says ${esc(r.Agent)}</span>` : esc(r.Portal || r.Agent)}${r.Edited ? ' <span class="tag2 t-grey">set by you</span>' : ""} <button class="link edit-aor" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}" data-a="${esc(r.Portal || r.Agent)}">Edit</button></td><td>${fmtDate(r.Effective)}</td><td>${statusTag(r.Status)}</td></tr>`),
-      Object.keys(RESULTS).length ? "Found in both the CRM file and the portal file. The status shown is what the portal says - put it in the CRM." : "Now step 2: import the agents' portal files.");
+      rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${r.Result === "Wrong Agent of Record" ? `<span class="hl-red">${esc(r.Portal)}</span> <span class="muted small">CRM says ${esc(r.Agent)}</span>` : esc(r.Portal || r.Agent)}${r.Edited ? ' <span class="tag2 t-grey">set by you</span>' : ""} <button class="link edit-aor" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}" data-a="${esc(r.Portal || r.Agent)}">Edit</button></td><td>${fmtDate(r.Effective)}</td><td>${statusTag(r.Status)}${r.Manual ? ` <span class="tag2 t-blue">entered by you</span> <button class="link set-status" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}">Change</button>` : ""}</td></tr>`),
+      Object.keys(RESULTS).length ? "Found in both the CRM file and the portal file (or the status was entered by you). The status shown goes into the result file and the CSV." : "Now step 2: import the agents' portal files.");
   } else if (tab === "notincrm") {
-    const rows = filterRows(notInCrmRows(), ["Customer", "Agent", "Status"]);
-    p.innerHTML = table(["Done", ...(car ? ["Carrier"] : []), "Customer", "Agent of Record (portal)", "Signed", "Effective date", "Carrier Portal Status"], rows.map(m => `<tr><td>${m.I >= 0 ? `<input type="checkbox" data-i="${m.I}" ${m.Done ? "checked" : ""}>` : ""}</td>${car ? `<td>${m.Carrier}</td>` : ""}<td><b>${esc(m.Customer)}</b></td><td>${esc(m.Agent)}</td><td>${fmtDate(m.Signed)}</td><td>${fmtDate(m.Effective)}</td><td>${statusTag(m.Status)}</td></tr>`),
-      "In the portal file, but not in the CRM file. Add these to the CRM, then tick Done.");
+    const rows = filterRows(notInCrmRows(), ["Customer", "Agent", "Status", "Note"]);
+    p.innerHTML = `<div class="explain" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1">In the portal file, but not in the CRM file. Add these to the CRM, then tick Done. You can also correct a line, or add someone yourself.</span><button class="btn" id="addNic">+ Add someone not in the CRM</button></div>` +
+      table(["Done", ...(car ? ["Carrier"] : []), "Customer", "Agent of Record", "Signed", "Effective date", "Carrier Portal Status", "Note", ""], rows.map(m => `<tr><td>${m.Added ? `<input type="checkbox" data-ai="${m.AI}" ${m.Done ? "checked" : ""}>` : m.I >= 0 ? `<input type="checkbox" data-i="${m.I}" ${m.Done ? "checked" : ""}>` : ""}</td>${car ? `<td>${m.Carrier}</td>` : ""}<td><b>${esc(m.Customer)}</b>${m.Added ? ' <span class="tag2 t-blue">added by you</span>' : m.Edited ? ' <span class="tag2 t-grey">edited</span>' : ""}</td><td>${esc(m.Agent)}</td><td>${fmtDate(m.Signed)}</td><td>${fmtDate(m.Effective)}</td><td>${statusTag(m.Status)}</td><td class="small">${esc(m.Note || "")}</td><td style="white-space:nowrap"><button class="link edit-nic" data-k="${esc(m.Key || "")}" data-ai="${m.Added ? m.AI : ""}">Edit</button>${m.Added ? ` &middot; <button class="link del-nic" data-ai="${m.AI}" style="color:var(--red)">Remove</button>` : ""}</td></tr>`), "");
+    $("addNic").onclick = () => editNic(null);
   } else if (tab === "notonportal") {
     const rows = filterRows(viewRows().filter(r => r.Result === "Not found"), ["Customer", "Agent", "Policy"]);
-    p.innerHTML = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "Agent of Record", "Effective date"], rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${esc(r.Agent)}${knownAgents(r.Carrier).some(a => same(a, r.Agent)) ? "" : ' <span class="tag2 t-grey">portal file not imported yet</span>'}</td><td>${fmtDate(r.Effective)}</td></tr>`),
-      "In the CRM file, but not in the portal file.");
-  } else if (tab === "wrong") {
+    p.innerHTML = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "Agent of Record", "Effective date", "Carrier Portal Status"], rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${esc(r.Agent)}${knownAgents(r.Carrier).some(a => same(a, r.Agent)) ? "" : ' <span class="tag2 t-grey">portal file not imported yet</span>'}</td><td>${fmtDate(r.Effective)}</td><td><button class="btn set-status" style="padding:4px 10px;font-size:12px" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}">Enter status</button></td></tr>`),
+      "In the CRM file, but not in the portal file. If you find the customer yourself (for example on the carrier's website), click Enter status - it goes into the result file and the CSV, and the customer moves to Matched.");  } else if (tab === "wrong") {
     const now = filterRows(viewRows().filter(r => r.Result === "Wrong Agent of Record"), ["Customer", "Agent", "Portal", "Policy"]);
     const nowHtml = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "CRM says", "Correct agent", "Effective date", "Carrier Portal Status"], now.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${esc(r.Agent)}</td><td><span class="hl-red">${esc(r.Portal)}</span>${r.Edited ? ' <span class="tag2 t-grey">set by you</span>' : ""} <button class="link edit-aor" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}" data-a="${esc(r.Portal)}">Edit</button></td><td>${fmtDate(r.Effective)}</td><td>${statusTag(r.Status)}</td></tr>`), "In today's files: the CRM names one agent, but the customer is in another agent's portal file.");
     const rows = filterRows(wrongAor().sort((a, b) => (a.State === "Open" ? 0 : 1) - (b.State === "Open" ? 0 : 1) || b.Found.localeCompare(a.Found)), ["Customer", "CrmAgent", "PortalAgent", "Policy", "SellingAgent"]);
@@ -599,7 +615,11 @@ function renderPanel() {
       "Every Agent of Record in the CRM file, and how their customers stand. 'Not yet' = their portal export hasn't been imported.");
   }
   p.querySelectorAll(".edit-aor").forEach(b => b.onclick = () => editAor(b.dataset));
-  p.querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => { const m = MISS[cb.dataset.i]; m.State = cb.checked ? "Seen" : "Open"; m.SeenOn = cb.checked ? todayIso() : ""; persist(); render(); });
+  p.querySelectorAll(".set-status").forEach(b => b.onclick = () => setStatus(b.dataset));
+  p.querySelectorAll(".edit-nic").forEach(b => b.onclick = () => editNic(b.dataset));
+  p.querySelectorAll(".del-nic").forEach(b => b.onclick = async () => { const a = ADDED[+b.dataset.ai]; if (await modal("Remove this line?", `${a.Customer} (${a.Carrier}) will be taken off the list.`, [["Cancel", false], ["Remove", true, "danger"]])) { ADDED.splice(+b.dataset.ai, 1); persist(); render(); } });
+  p.querySelectorAll("input[data-ai]").forEach(cb => cb.onchange = () => { ADDED[+cb.dataset.ai].Done = cb.checked; persist(); render(); });
+  p.querySelectorAll("input[data-i]").forEach(cb => cb.onchange = () => { const m = MISS[cb.dataset.i]; m.State = cb.checked ? "Seen" : "Open"; m.SeenOn = cb.checked ? todayIso() : ""; persist(); render(); });
 }
 
 // ---------- change the correct Agent of Record by hand ----------
@@ -619,6 +639,52 @@ async function editAor(d) {
   if (v && pf && !same(v, pf) && !await modal("Are you sure?", `${d.n} is in ${pf}'s portal file, so the portal says ${pf} is the Agent of Record.\n\nSave ${v} as the correct agent anyway? The result file will say ${v}.`, [["No, keep " + pf, false], ["Yes, use " + v, true, "danger"]])) return;
   if (v) OVR[key] = v; else delete OVR[key];
   recheck(d.c); persist(); render(); $("status").textContent = v ? `${d.n}: Agent of Record set to ${v}. Result file and payment updated.` : `${d.n}: back to the agent from the portal file (${pf || "portal"}).`;
+}
+
+// ---------- type in what the files don't have ----------
+const STATUSES = ["Approved", "Pending", "Action Required", "Withdrawn App/Member Cancelled", "Denied- Duplicate", "Denied- Other", "Not on Carrier Portal", "Active", "Incomplete", "Declined"];
+// a small form: fields = [[id, label, type, value, options]]
+function form(fields) {
+  const w = document.createElement("div"); w.style.display = "grid"; w.style.gap = "10px";
+  for (const [id, label, type, value, opts] of fields) {
+    const l = document.createElement("label"); l.style.display = "grid"; l.style.gap = "4px"; l.innerHTML = `<span class="small muted">${label}</span>`;
+    let el;
+    if (type === "select") { el = document.createElement("select"); el.innerHTML = opts.map(o => `<option${o === value ? " selected" : ""}>${esc(o)}</option>`).join(""); }
+    else { el = document.createElement("input"); el.type = type; el.value = value || ""; if (opts) { const dl = document.createElement("datalist"); dl.id = "dl_" + id; dl.innerHTML = opts.map(o => `<option value="${esc(o)}">`).join(""); l.appendChild(dl); el.setAttribute("list", dl.id); } }
+    el.id = "f_" + id; l.appendChild(el); w.appendChild(l);
+  }
+  return { el: w, get: id => (w.querySelector("#f_" + id).value || "").trim() };
+}
+const agentList = c => [...new Set([...allAgents(), ...knownAgents(c)])].sort();
+// a CRM customer who isn't in any portal file: the user enters the status
+async function setStatus(d) {
+  const key = ovKey(d.c, d.p), cur = MAN[key];
+  const f = form([["st", "Carrier Portal Status", "select", cur ? cur.Status : "Pending", STATUSES], ["note", "Note (optional) - e.g. where you saw it", "text", cur ? cur.Note : ""]]);
+  const ok = await modal("Enter the status", `${d.n} (${d.c}, ${d.p})\nThis goes into the result file and the CSV, with the payment columns from the agent's rule.`, [["Cancel", false], ...(cur ? [["Clear what I entered", "clear"]] : []), ["Save", true, "primary"]], f.el);
+  if (!ok) return;
+  if (ok === "clear") delete MAN[key]; else MAN[key] = { Status: f.get("st"), Note: f.get("note"), On: todayIso() };
+  recheck(d.c); persist(); render(); $("status").textContent = ok === "clear" ? `${d.n}: status you entered was cleared.` : `${d.n}: status set to ${MAN[key].Status}. Result file and CSV updated.`;
+}
+// a portal customer who isn't in the CRM: correct the line, or add someone by hand
+async function editNic(d) {
+  const added = d && d.ai !== "" && d.ai != null ? ADDED[+d.ai] : null, row = !d ? null : added || notInCrmRows().find(r => r.Key === d.k);
+  const c0 = row ? row.Carrier : (carrierView !== "All" ? carrierView : CARRIERS.find(c => CRM[c]) || "Aetna");
+  const fields = [];
+  if (!row || added) fields.push(["name", "Customer name", "text", row ? row.Customer : ""], ["car", "Carrier", "select", c0, CARRIERS]);
+  fields.push(["agent", "Agent of Record", "text", row ? row.Agent : "", agentList(c0)], ["st", "Carrier Portal Status", "select", row ? row.Status : "Pending", STATUSES]);
+  if (!row || added) fields.push(["signed", "Signed date", "date", row ? row.Signed : todayIso()], ["eff", "Effective date", "date", row ? row.Effective : ""]);
+  fields.push(["note", "Note (optional)", "text", row ? row.Note : ""]);
+  const f = form(fields), orig = row && !added ? (RESULTS[row.Carrier].notInCrm || []).find(r => nicKey(row.Carrier, r.Customer, r.Agent) === d.k) : null;
+  const ok = await modal(row ? "Edit this line" : "Add someone not in the CRM", row ? `${row.Customer}` : "For a customer you know is missing from the CRM file.", [["Cancel", false], ...(row && !added && NIC[d.k] ? [["Undo my changes", "undo"]] : []), ["Save", true, "primary"]], f.el);
+  if (!ok) return;
+  if (ok === "undo") delete NIC[d.k];
+  else if (row && !added) NIC[d.k] = { Agent: f.get("agent") || (orig && orig.Agent), Status: f.get("st"), Note: f.get("note") };
+  else {
+    const e = { Carrier: f.get("car"), Customer: f.get("name").toUpperCase(), Agent: f.get("agent"), Status: f.get("st"), Signed: f.get("signed"), Effective: f.get("eff"), Note: f.get("note"), Done: added ? added.Done : false };
+    if (!e.Customer) { await modal("Customer name missing", "Type the customer's name, then save again.", [["OK", 1, "primary"]]); return; }
+    if (added) ADDED[+d.ai] = e; else ADDED.push(e);
+  }
+  persist(); render(); $("status").textContent = "Not found in CRM list updated.";
 }
 
 // ---------- import ----------
@@ -704,7 +770,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = knownAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "3.8";
+const APP_VERSION = "3.9";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
