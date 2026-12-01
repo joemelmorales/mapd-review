@@ -63,6 +63,7 @@ td{padding:9px 12px;border-bottom:1px solid #f0f2f5;vertical-align:top}
 tr:hover td{background:#fbfcfe}
 .tag2{display:inline-block;border-radius:10px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
 .t-green{background:var(--green-soft);color:var(--green)}.t-amber{background:var(--amber-soft);color:var(--amber)}.t-red{background:var(--red-soft);color:var(--red)}.t-violet{background:var(--violet-soft);color:var(--violet)}.t-grey{background:var(--grey-soft);color:var(--muted)}.t-blue{background:var(--blue-soft);color:var(--blue)}
+.hl-red{background:#fde2e0;color:#8a1c12;font-weight:700;border-radius:6px;padding:3px 8px;white-space:nowrap}
 .empty{padding:40px;text-align:center;color:var(--muted)}
 .explain{padding:10px 12px;font-size:13px;color:var(--muted);background:#fafbfc;border-bottom:1px solid var(--line)}
 .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
@@ -126,7 +127,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 3.1 &middot; Nov 30, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 3.2 &middot; Nov 30, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -583,9 +584,9 @@ function renderPanel() {
       "In the CRM file, but not in the portal file.");
   } else if (tab === "wrong") {
     const now = filterRows(viewRows().filter(r => r.Result === "Wrong Agent of Record"), ["Customer", "Agent", "Portal", "Policy"]);
-    const nowHtml = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "CRM says", "Correct agent (portal file)", "Effective date", "Carrier Portal Status"], now.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${esc(r.Agent)}</td><td><b>${esc(r.Portal)}</b></td><td>${fmtDate(r.Effective)}</td><td>${statusTag(r.Status)}</td></tr>`), "In today's files: the CRM names one agent, but the customer is in another agent's portal file.");
+    const nowHtml = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "CRM says", "Correct agent (portal file)", "Effective date", "Carrier Portal Status"], now.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${esc(r.Agent)}</td><td><span class="hl-red">${esc(r.Portal)}</span></td><td>${fmtDate(r.Effective)}</td><td>${statusTag(r.Status)}</td></tr>`), "In today's files: the CRM names one agent, but the customer is in another agent's portal file.");
     const rows = filterRows(wrongAor().sort((a, b) => (a.State === "Open" ? 0 : 1) - (b.State === "Open" ? 0 : 1) || b.Found.localeCompare(a.Found)), ["Customer", "CrmAgent", "PortalAgent", "Policy", "SellingAgent"]);
-    p.innerHTML = nowHtml + '<div class="explain" style="border-top:1px solid var(--line);font-weight:600;color:var(--ink)">History - every wrong Agent of Record found so far</div>' + table(["", ...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "CRM says", "Actually in the portal of", "Selling agent", "Found", "Fixed"], rows.map(e => `<tr><td>${e.State === "Open" ? '<span class="tag2 t-violet">Open</span>' : '<span class="tag2 t-green">Fixed</span>'}</td>${car ? `<td>${e.Carrier}</td>` : ""}<td><b>${esc(e.Customer)}</b></td><td>${esc(e.Policy)}</td><td>${esc(e.CrmAgent)}</td><td><b>${esc(e.PortalAgent)}</b></td><td>${esc(e.SellingAgent)}</td><td>${e.Found}</td><td>${e.FixedOn || ""}</td></tr>`),
+    p.innerHTML = nowHtml + '<div class="explain" style="border-top:1px solid var(--line);font-weight:600;color:var(--ink)">History - every wrong Agent of Record found so far</div>' + table(["", ...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "CRM says", "Actually in the portal of", "Selling agent", "Found", "Fixed"], rows.map(e => `<tr><td>${e.State === "Open" ? '<span class="tag2 t-violet">Open</span>' : '<span class="tag2 t-green">Fixed</span>'}</td>${car ? `<td>${e.Carrier}</td>` : ""}<td><b>${esc(e.Customer)}</b></td><td>${esc(e.Policy)}</td><td>${esc(e.CrmAgent)}</td><td><span class="hl-red">${esc(e.PortalAgent)}</span></td><td>${esc(e.SellingAgent)}</td><td>${e.Found}</td><td>${e.FixedOn || ""}</td></tr>`),
       "Kept day to day. An entry turns Fixed once a CRM file has the right agent.");
   } else {
     const rows = filterRows(agentRows(), ["Agent", "Carrier"]);
