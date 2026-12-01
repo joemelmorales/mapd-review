@@ -146,8 +146,8 @@ const DEFAULT_RULES = {
 };
 let S = load("settings", null) || { maxAge: 3, work: "All carriers", rules: DEFAULT_RULES };
 for (const c of CARRIERS) if (!S.rules[c]) S.rules[c] = DEFAULT_RULES[c];
-let BOOK = load("book", []), CRM = load("crm", {}), AIDS = load("agentids", []), AOR = load("aor", []), MISS = load("missing", []);
-const persist = () => { save("settings", S); save("book", BOOK); save("crm", CRM); save("agentids", AIDS); save("aor", AOR); save("missing", MISS); };
+let BOOK = load("book", []), CRM = load("crm", {}), AIDS = load("agentids", []), AOR = load("aor", []), MISS = load("missing", []), SEEN = load("seen", {});
+const persist = () => { save("seen", SEEN); save("settings", S); save("book", BOOK); save("crm", CRM); save("agentids", AIDS); save("aor", AOR); save("missing", MISS); };
 
 // ======================= helpers =======================
 const pad = n => String(n).padStart(2, "0");
@@ -374,11 +374,15 @@ function compare(carrier, agents) {
     final.push({ O: o, Vals: vals, AorFix: aorFix, Found: found, How: how, PStatus: ps, Notes: notes });
   }
   let onlyPortal = [];
-  if (sold.length) {
-    const sh = (s, n) => { const [y, m, d] = s.split("-").map(Number); return isoOf(new Date(y, m - 1, d + n)); };
-    const from = sh(sold[0], -3), to = sh(sold[sold.length - 1], 3);
-    onlyPortal = book.filter(b => !matched.has(b.Key) && b.SignedDate >= from && b.SignedDate <= to && (!focus || has(b.PortalAgent))).sort((a, b) => (a.PortalAgent + a.Customer).localeCompare(b.PortalAgent + b.Customer));
+  // only portal customers signed on the same date(s) as this CRM file, and never one an earlier CRM file already had
+  const crmDays = new Set(allSold), seen = SEEN[carrier] ||= { names: {}, meds: {} };
+  if (crmDays.size) {
+    onlyPortal = book.filter(b => !matched.has(b.Key) && crmDays.has(b.SignedDate) && !seen.names[b.Customer] && !(b.MedicareNumber && seen.meds[b.MedicareNumber]) && (!focus || has(b.PortalAgent)))
+      .filter((b, i, a) => a.findIndex(x => x.Customer === b.Customer && x.PortalAgent === b.PortalAgent) === i)
+      .sort((a, b) => (a.PortalAgent + a.Customer).localeCompare(b.PortalAgent + b.Customer));
   }
+  // remember every customer of this CRM file, with its date, for the next days
+  for (const o of all.filter(o => o.Car === CT)) { if (o.NN) seen.names[o.NN] = o.Sold || todayIso(); if (o.Med) seen.meds[o.Med] = o.Sold || todayIso(); }
   // result model: the CRM file as sent, every row and column, with portal results filled in
   const ready = final.filter(q => q.Found && str(q.Vals[10]));
   const byRow = new Map(final.map(q => [q.O.Row, q])), foundRows = new Set(mine.filter(o => o.F).map(o => o.Row));
