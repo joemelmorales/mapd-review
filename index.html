@@ -127,7 +127,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 3.3 &middot; Nov 30, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 3.4 &middot; Nov 30, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -468,8 +468,8 @@ function buildWorkbook(m) {
 function downloadBlob(name, data, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 const csvCell = s => /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 function csvFromModel(m) {
-  const lines = ["CRM Policy Number,Carrier Portal Status,Submitted for Payment,Expected Payment From,Agent of Record"], pick = new Set(m.exp.map(str));
-  for (let r = 1; r < m.rows.length; r++) { const row = m.rows[r]; const p = str(row[0]); if (p && pick.has(p)) lines.push([row[0], row[10], row[12], row[13], row[4]].map(x => csvCell(str(x))).join(",")); }
+  const lines = ["CRM Policy Number,Carrier Portal Status,Submitted for Payment,Expected Payment From"], pick = new Set(m.exp.map(str));
+  for (let r = 1; r < m.rows.length; r++) { const row = m.rows[r]; const p = str(row[0]); if (p && pick.has(p)) lines.push([row[0], row[10], row[12], row[13]].map(x => csvCell(str(x))).join(",")); }
   return { text: "﻿" + lines.join("\r\n") + "\r\n", n: lines.length - 1 };
 }
 
@@ -606,10 +606,10 @@ async function editAor(d) {
   const key = ovKey(d.c, d.p), inp = document.createElement("input"); inp.type = "text"; inp.style.width = "100%"; inp.value = OVR[key] || d.a; inp.setAttribute("list", "agl2");
   const dl = document.createElement("datalist"); dl.id = "agl2"; dl.innerHTML = [...new Set([...allAgents(), ...knownAgents(d.c)])].sort().map(a => `<option value="${esc(a)}">`).join("");
   const w = document.createElement("div"); w.append(inp, dl); setTimeout(() => { inp.focus(); inp.select(); }, 50);
-  const ok = await modal("Correct Agent of Record", `${d.n} (${d.c}, ${d.p})\nType the right agent. The result file and the CSV will use this agent, and the payment columns follow that agent's rule.` + (OVR[key] ? "\nLeave it empty to go back to the agent from the portal file." : ""), [["Cancel", false], ["Save", true, "primary"]], w);
+  const ok = await modal("Correct Agent of Record", `${d.n} (${d.c}, ${d.p})\nType the right agent. The result file will use this agent, and the payment columns (in the result file and the CSV) follow that agent's rule.` + (OVR[key] ? "\nLeave it empty to go back to the agent from the portal file." : ""), [["Cancel", false], ["Save", true, "primary"]], w);
   if (!ok) return;
   const v = inp.value.trim(); if (v) OVR[key] = v; else delete OVR[key];
-  recheck(d.c); persist(); render(); $("status").textContent = v ? `${d.n}: Agent of Record set to ${v}. Result file and CSV updated.` : `${d.n}: back to the agent from the portal file.`;
+  recheck(d.c); persist(); render(); $("status").textContent = v ? `${d.n}: Agent of Record set to ${v}. Result file and payment updated.` : `${d.n}: back to the agent from the portal file.`;
 }
 
 // ---------- import ----------
