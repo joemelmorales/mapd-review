@@ -127,7 +127,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 3.7 &middot; Nov 30, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 3.8 &middot; Nov 30, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -469,7 +469,9 @@ function downloadBlob(name, data, type) { const a = document.createElement("a");
 const csvCell = s => /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 function csvFromModel(m) {
   const lines = ["CRM Policy Number,Carrier Portal Status,Submitted for Payment,Expected Payment From"], pick = new Set(m.exp.map(str));
-  for (let r = 1; r < m.rows.length; r++) { const row = m.rows[r]; const p = str(row[0]); if (p && pick.has(p)) lines.push([row[0], row[10], row[12], row[13]].map(x => csvCell(str(x))).join(",")); }
+  // the changed rows, plus every row of this carrier whose Carrier Portal Status is still blank (in CRM order)
+  const CT = CARTXT[m.carrier], done = new Set();
+  for (let r = 1; r < m.rows.length; r++) { const row = m.rows[r]; const p = str(row[0]); if (!p || done.has(p)) continue; if (pick.has(p) || (str(row[6]) === CT && !str(row[10]))) done.add(p); else continue; lines.push([row[0], row[10], row[12], row[13]].map(x => csvCell(str(x))).join(",")); }
   return { text: "﻿" + lines.join("\r\n") + "\r\n", n: lines.length - 1 };
 }
 
@@ -702,7 +704,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = knownAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "3.7";
+const APP_VERSION = "3.8";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
