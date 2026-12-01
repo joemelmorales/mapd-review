@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAPD Review</title>
+
+<!-- Excel reading/writing (open source, runs inside this page; customer files never leave the computer) -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<style>
+:root{--navy:#001338;--navy2:#0A2A63;--blue:#1565C0;--lime:#7AC142;--bg:#F4F6FA;--card:#fff;--border:#E3E8F0;--muted:#5B6578;--ok:#2E7D32;--warn:#E67E22;--red:#C62828}
+*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;background:var(--bg);color:#1c2433}
+.app{display:flex;height:100vh;overflow:hidden}
+/* sidebar */
+.side{width:260px;min-width:260px;background:linear-gradient(180deg,var(--navy),var(--navy2));color:#dce6f5;display:flex;flex-direction:column;padding:22px 14px 10px}
+.side .logo{width:100%;max-width:220px;margin:0 auto 4px;display:block}
+.side h1{font-size:20px;margin:4px 0 0;text-align:center;color:#fff;font-weight:600}.side .tag{font-size:12px;color:#9fb6d9;text-align:center}
+.side .lime{width:60px;height:3px;border-radius:2px;background:var(--lime);margin:12px auto 14px}
+.nav button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;color:#dce6f5;font:inherit;font-size:14px;padding:10px 14px;border-radius:8px;cursor:pointer;margin:2px 0;text-align:left}
+.nav button:hover{background:rgba(255,255,255,.10)}.nav button.on{background:rgba(255,255,255,.19);color:#fff}
+.nav svg{width:20px;height:20px;flex:none}
+.spacer{flex:1}
+.today{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:10px 12px}
+.today .top{display:flex;align-items:center;gap:10px}.today .d{font-size:30px;font-weight:700;color:#fff}.today .wd{font-weight:600;color:#fff;font-size:14px}.today .mo{font-size:12px;color:#c9d7ee}.today .tm{margin-left:auto;color:var(--lime);font-weight:600;font-size:13px}
+.today hr{border:0;border-top:1px solid rgba(255,255,255,.2);margin:8px 0 6px}
+.calh{display:flex;align-items:center;justify-content:space-between;color:#fff;font-weight:600;font-size:14px;margin-bottom:4px}
+.calh button{background:transparent;border:0;color:#fff;cursor:pointer;font-size:16px;width:28px;height:24px;border-radius:6px}.calh button:hover{background:rgba(255,255,255,.15)}
+.calh span{cursor:pointer}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:2px 0}
+.calg .w{font-size:11px;color:#9fb6d9;font-weight:600}
+.calg .c{font-size:13px;color:#fff;height:26px;width:26px;line-height:26px;border-radius:13px;margin:0 auto}
+.calg .c.o{color:#6f86ad}.calg .c.we{color:#a9c2e6}.calg .c.t{background:var(--lime);color:var(--navy);font-weight:700}
+.ver{font-size:11px;color:#7f95ba;text-align:center;margin-top:6px}
+/* main */
+.main{flex:1;overflow:auto;padding:22px 28px}
+.page{display:none}.page.on{display:block}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+h2{font-size:26px;margin:0;color:var(--navy);font-weight:600}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.sel label{display:block;font-size:12px;color:var(--muted);margin:0 0 4px 2px}
+select,input[type=text],input[type=number],textarea{font:inherit;font-size:14px;padding:8px 10px;border:1px solid #cfd8e6;border-radius:8px;background:#fff;color:#1c2433}
+select{min-width:160px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;box-shadow:0 2px 14px rgba(0,19,56,.06)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.stat .lbl{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+.ico{width:34px;height:34px;border-radius:9px;display:grid;place-items:center}.ico svg{width:18px;height:18px}
+.stat .num{font-size:30px;font-weight:700;color:var(--navy);margin-top:8px}
+.stat .s{font-size:12px;color:var(--muted)}
+.bar{height:6px;background:#e3e8f0;border-radius:3px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue);width:0}
+.btn{font:inherit;font-size:14px;border:0;border-radius:8px;padding:9px 16px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn svg{width:16px;height:16px}
+.btn.p{background:var(--blue);color:#fff}.btn.p:hover{background:#0f56a8}
+.btn.g{background:#2e7d32;color:#fff}.btn.o{background:#f39c12;color:#fff}.btn.s{background:#fff;border:1px solid #cfd8e6;color:#1c2433}
+.btn:disabled{opacity:.45;cursor:default}
+.drop{border:2px dashed #9db7de;border-radius:10px;background:#f5f9ff;height:130px;display:flex;align-items:center;justify-content:center;gap:20px;transition:.15s}
+.drop.over{border-color:var(--blue);background:#e8f1fd}
+.drop .circle{width:56px;height:56px;border-radius:28px;background:#e3edfb;display:grid;place-items:center}.drop .circle svg{width:28px;height:28px;color:var(--blue)}
+.drop b{font-size:18px;color:var(--navy);display:block}
+.two{display:grid;grid-template-columns:5fr 6fr;gap:16px;margin:16px 0}
+.card h3{margin:0 0 10px;font-size:15px;color:var(--navy);display:flex;justify-content:space-between;align-items:center}
+.card h3 small{font-weight:400;color:var(--muted);font-size:12px}
+#log{height:240px;overflow:auto;background:#f7f9fc;border-radius:8px;padding:10px;font:12px/1.5 Consolas,"Cascadia Mono",monospace;white-space:pre-wrap}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-weight:600;color:#1c2433;border-bottom:1px solid var(--border);padding:8px 6px;position:sticky;top:0;background:#fff}
+.tbl td{padding:7px 6px;border-bottom:1px solid #f0f3f8;vertical-align:middle}
+.scroll{max-height:240px;overflow:auto}.scroll.big{max-height:calc(100vh - 260px)}
+.pill{display:inline-block;padding:2px 10px;border-radius:10px;font-size:12px;font-weight:600}
+.p-no{background:#fdf0e3;color:#b25b06}.p-ok{background:#e6f4ea;color:#2e7d32}.p-miss{background:#ffe8d6;color:#c04a00}
+.actions{display:flex;justify-content:flex-end;gap:10px;align-items:center}.actions .st{margin-right:auto;color:var(--muted);font-size:13px}
+.info{border-radius:8px;padding:10px 14px;margin:0 0 12px;font-size:14px}.info.ok{background:#e1f4e3}.info.bad{background:#fde3e3}.info.warn{background:#fff3dc}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{font:inherit;border:0;background:#eef2f8;border-radius:8px;padding:8px 14px;cursor:pointer}.tabs button.on{background:var(--navy);color:#fff}
+.modal{position:fixed;inset:0;background:rgba(0,19,56,.45);display:none;align-items:center;justify-content:center;z-index:50}.modal.on{display:flex}
+.modal .box{background:#fff;border-radius:14px;padding:24px 26px;width:min(560px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal h4{margin:0 0 6px;font-size:20px;color:var(--navy)}.modal p{color:var(--muted);white-space:pre-wrap;margin:6px 0 14px;max-height:50vh;overflow:auto}
+.modal .row{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+textarea{width:100%;height:220px}
+.note{font-size:12px;color:var(--muted)}
+.privacy{font-size:12px;color:var(--muted);margin-top:10px}
+@media (max-width:1200px){.stats{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <h1>MAPD Review</h1><div class="tag">CRM vs carrier portal check</div><div class="lime"></div>
+    <nav class="nav">
+      <button data-p="dash" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Dashboard</button>
+      <button data-p="lookup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Look up a customer</button>
+      <button data-p="missing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg><span id="navMiss">Missing lists</span></button>
+      <button data-p="aor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6.2 4.6 1.9 5.3 4.4"/></svg>Agent of Record log</button>
+      <button data-p="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="today">
+      <div class="top"><div class="d" id="tDay"></div><div><div class="wd" id="tWd"></div><div class="mo" id="tMo"></div></div><div class="tm" id="tTm"></div></div>
+      <hr>
+      <div class="calh"><button id="calPrev">&#8249;</button><span id="calTitle" title="Back to today"></span><button id="calNext">&#8250;</button></div>
+      <div class="calg" id="calG"></div>
+    </div>
+    <div class="ver">Web version 2.0.4</div>
+  </aside>
+
+  <main class="main">
+    <!-- DASHBOARD -->
+    <section class="page on" id="p-dash">
+      <div class="head">
+        <div><h2>Dashboard</h2><div class="sub">Check the agents' carrier portal exports against your CRM MAPD Review file.</div></div>
+        <div style="display:flex;gap:12px">
+          <div class="sel"><label>Working on</label><select id="work"><option>All carriers</option><option>Aetna</option><option>Humana</option><option>UHC</option></select></div>
+          <div class="sel"><label>Agent to check</label><select id="agentPick" style="min-width:280px"></select></div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="card stat"><div class="lbl"><span class="ico" style="background:#e8f0fb;color:var(--blue)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg></span>CRM file in use</div>
+          <div id="crmName" style="font-size:16px;font-weight:600;color:var(--navy);margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><div class="s" id="crmSub"></div>
+          <button class="btn s" style="margin-top:8px;padding:5px 10px;font-size:12px" id="changeCrm">Change CRM file</button></div>
+        <div class="card stat"><div class="lbl"><span class="ico" style="background:#eaf6e6;color:var(--ok)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/></svg></span>Agents checked</div><div class="num" id="agentsNum">-</div><div class="bar"><i id="agentsBar"></i></div></div>
+        <div class="card stat"><div class="lbl"><span class="ico" style="background:#e8f0fb;color:var(--blue)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></span>Found on a portal</div><div class="num" id="foundNum">0</div><div class="s" id="foundSub"></div></div>
+        <div class="card stat" style="cursor:pointer" onclick="show('missing')"><div class="lbl"><span class="ico" style="background:#fdf0e3;color:var(--warn)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v5"/></svg></span>Missing - to review</div><div class="num" id="missNum">0</div><div class="s">Click to open the Missing lists</div></div>
+      </div>
+      <div class="card" style="padding:6px">
+        <div class="drop" id="drop">
+          <div class="circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></div>
+          <div id="dropIdle"><b>Drop the agents' portal exports here</b><div class="sub">One agent or several at once - drop a new CRM MAPD Review file to replace the one in use</div>
+            <button class="btn p" style="margin-top:10px" id="browse">Browse files</button></div>
+          <div id="dropBusy" style="display:none"><b>Working on it...</b></div>
+        </div>
+        <input type="file" id="fileIn" multiple accept=".csv,.xlsx,.xls" style="display:none">
+      </div>
+      <div class="two">
+        <div class="card"><h3>Activity <small id="cover"></small></h3><div id="log"></div></div>
+        <div class="card"><h3 id="progTitle">Agents in the CRM file</h3><div class="scroll"><table class="tbl" id="progT"></table></div></div>
+      </div>
+      <div class="actions"><span class="st" id="status"></span>
+        <button class="btn s" id="aorX">Wrong Agent of Record list</button>
+        <button class="btn o" id="missBtn" onclick="show('missing')">Missing lists</button>
+        <button class="btn p" id="dlRes" disabled>Download result file</button>
+        <button class="btn g" id="csvBtn" disabled>Export CSV</button>
+      </div>
+      <div class="privacy">Everything runs inside this page on this computer - the CRM file and portal exports are never uploaded anywhere. Saved data stays in this browser only.</div>
+    </section>
+
+    <!-- LOOK UP -->
+    <section class="page" id="p-lookup">
+      <div class="head"><div><h2>Look up a customer</h2><div class="sub">Search every portal export you've added - see whose portal a customer is in and the status.</div></div></div>
+      <div class="card" style="display:flex;gap:10px;margin-bottom:12px"><input type="text" id="q" placeholder="Type a name or Medicare Number and press Enter" style="flex:1;font-size:15px"><button class="btn p" id="qBtn">Search</button></div>
+      <div id="qInfo"></div>
+      <div class="card"><div class="scroll big"><table class="tbl" id="qT"></table></div></div>
+    </section>
+
+    <!-- MISSING -->
+    <section class="page" id="p-missing">
+      <div class="head"><div><h2>Missing lists</h2><div class="sub">Tick "Seen" once you've looked at a customer - it comes off the list. Customers also drop off by themselves when a later check finds them.</div></div></div>
+      <div class="card"><div class="tabs"><button id="tabCrm" class="on"></button><button id="tabPortal"></button></div><div class="scroll big"><table class="tbl" id="mT"></table></div></div>
+      <label style="display:block;margin-top:10px"><input type="checkbox" id="showSeen"> Also show the ones I've already seen (untick to put one back)</label>
+    </section>
+
+    <!-- AOR -->
+    <section class="page" id="p-aor">
+      <div class="head"><div><h2>Agent of Record log</h2><div class="sub">Every customer whose CRM Agent of Record didn't match the portal they're in. It turns Fixed by itself once a later CRM file has the right agent.</div></div></div>
+      <div class="card" style="display:flex;gap:12px;align-items:center;margin-bottom:12px"><span class="sub" style="margin:0">Show</span><select id="aorF"><option>Open</option><option>Fixed</option><option>All</option></select><span class="sub" id="aorSum" style="margin:0"></span><span style="flex:1"></span><button class="btn p" id="aorX2">Download as Excel</button></div>
+      <div class="card"><div class="scroll big"><table class="tbl" id="aorT"></table></div></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="p-settings">
+      <div class="head"><div><h2>Settings</h2><div class="sub">Saved in this browser only.</div></div></div>
+      <div class="card" style="max-width:980px;margin-bottom:14px"><h3>Who pays for each agent's sales</h3>
+        <div style="margin:6px 0 12px">Carrier <select id="setCar"><option>Aetna</option><option>Humana</option><option>UHC</option></select></div>
+        <div class="grid2"><div><div class="note">Paid through American Health Solutions (Yes / American Health Solutions)</div><textarea id="setAis"></textarea></div>
+        <div><div class="note">Paid by the carrier - Summit (N/A / carrier name)</div><textarea id="setSum"></textarea></div></div><div class="note">One agent name per line.</div></div>
+      <div class="card" style="max-width:980px;margin-bottom:14px"><h3>Checks</h3>Ignore portal exports older than <input type="number" id="setAge" min="0" max="60" style="width:80px"> days <span class="note">(0 = only today's exports)</span></div>
+      <div style="display:flex;gap:10px;align-items:center"><button class="btn p" id="setSave">Save settings</button><button class="btn s" id="wipe">Clear all saved data in this browser</button><span id="setMsg" style="color:var(--ok)"></span></div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="modal"><div class="box"><h4 id="mTitle"></h4><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
+
+<script>
+"use strict";
+// ======================= storage =======================
+const K = p => "smr_" + p;
+const load = (k, d) => { try { const v = localStorage.getItem(K(k)); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => localStorage.setItem(K(k), JSON.stringify(v));
+const CARRIERS = ["Aetna", "Humana", "UHC"];
+const CARTXT = { Humana: "Humana", UHC: "United Health Care", Aetna: "Aetna" };
+const DEFAULT_RULES = {
+  Humana: { AIS: ["Kathryn Porter","Katelyn Geoghegan","Jake Bulanchuk","Joseph Gordon","Candice Robinson","Tammera Weyland"], Summit: [] },
+  UHC: { AIS: ["Chasity Parson","Candice Robinson","Dejasa Winston","Jonathan Brito Romero","Joseph Gordon","Kathryn Porter","Sebastian Ditucci","Amanda Parmigiani","Izell Brock","Jake Bulanchuk","Kaitlyn Molloy","Katelyn Geoghegan","Van Erick Pena","Tammera Weyland"], Summit: ["Christian Leon","David Innes","Nick Pezzotti","Willie Henderson"] },
+  Aetna: { AIS: ["Amanda Parmigiani","Brittany Wells","Candice Robinson","David Innes","Dejasa Winston","Izell Brock","Jake Bulanchuk","Jeremyah Williams","Jonathan Brito Romero","Joseph Gordon","Kaitlyn Molloy","Katelyn Geoghegan","Kathryn Porter","Sebastian Ditucci","Tammera Weyland","Van Erick Pena","Willie Henderson"], Summit: ["Christian Leon","David Kieffer","Nick Pezzotti"] }
+};
+let S = load("settings", null) || { maxAge: 3, work: "All carriers", rules: DEFAULT_RULES };
+for (const c of CARRIERS) if (!S.rules[c]) S.rules[c] = DEFAULT_RULES[c];
+let BOOK = load("book", []), CRM = load("crm", {}), AIDS = load("agentids", []), AOR = load("aor", []), MISS = load("missing", []);
+const persist = () => { save("settings", S); save("book", BOOK); save("crm", CRM); save("agentids", AIDS); save("aor", AOR); save("missing", MISS); };
+
+// ======================= helpers =======================
+const pad = n => String(n).padStart(2, "0");
+const isoOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const todayIso = () => isoOf(new Date());
+const nowStamp = () => { const d = new Date(); return `${isoOf(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const longDate = iso => { const [y, m, d] = iso.split("-").map(Number); const dt = new Date(y, m - 1, d); return `${DAYS[dt.getDay()]}, ${MONTHS[m - 1]} ${d}, ${y}`; };
+function normName(s) { return String(s ?? "").toUpperCase().replace(/[^A-Z ]/g, " ").replace(/\s+/g, " ").trim(); }
+function lev(a, b) { let prev = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++) { const cur = [i]; for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; } return prev[b.length]; }
+// a date value from Excel is stored as {d:"yyyy-mm-dd"}
+const isD = v => v && typeof v === "object" && typeof v.d === "string";
+function str(v) { if (v == null) return ""; if (isD(v)) { const [y, m, d] = v.d.split("-"); return `${m}/${d}/${y}`; } if (typeof v === "number") return Number.isInteger(v) ? String(v) : String(v); return String(v).trim(); }
+function iso(v) {
+  if (v == null || v === "") return ""; if (isD(v)) return v.d;
+  if (typeof v === "number") { if (v > 20000 && v < 80000) { const p = XLSX.SSF.parse_date_code(v); return `${p.y}-${pad(p.m)}-${pad(p.d)}`; } return String(v); }
+  const s = String(v).trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/))) { const y = m[3].length === 2 ? "20" + m[3] : m[3]; return `${y}-${pad(m[1])}-${pad(m[2])}`; }
+  if ((m = s.match(/^(\d{4})(\d{2})(\d{2})$/))) return `${m[1]}-${m[2]}-${m[3]}`;
+  return s;
+}
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function getStatus(carrier, report, st, why) {
+  const u = String(st ?? "").toUpperCase(), w = String(why ?? "").toUpperCase();
+  if (carrier === "Humana") {
+    if (u.includes("CANCEL")) return "Withdrawn App/Member Cancelled";
+    if (u.includes("FUTURE ACTIVE") && w.includes("ACCRETED") && !/^\s*NOT/.test(w)) return "Approved";
+    if (/IN PROGRESS|PENDED|SUBMITTED|FUTURE ACTIVE/.test(u)) return "Pending";
+    if (u.startsWith("ACTIVE")) return "Approved";
+    if (/DENIED|DECLIN|REJECT/.test(u)) return "Denied- Other";
+    if (/INACTIVE|TERMINAT/.test(u)) return "Withdrawn App/Member Cancelled";
+    return "";
+  }
+  if (carrier === "UHC") {
+    if (/^ACTIVE|APPROVED/.test(u)) return "Approved";
+    if (/IN-PROGRESS|IN PROGRESS|SUBMITTED|RECEIVED/.test(u)) return "Pending";
+    if (u.includes("PENDED")) return "Action Required";
+    if (/CANCEL|WITHDRAW/.test(u)) return "Withdrawn App/Member Cancelled";
+    if (u.startsWith("INACTIVE")) return w.includes("DUPLICATE") ? "Denied- Duplicate" : "Withdrawn App/Member Cancelled";
+    if (/DENI|DECLIN|REJECT/.test(u)) return "Denied- Other";
+    return "";
+  }
+  if (report === "Approved") { if (u.startsWith("ACTIVE")) return "Approved"; if (u.startsWith("TERMINATED") || u.startsWith("CANCELLED")) return "Withdrawn App/Member Cancelled"; return ""; }
+  if (u.includes("DUPLICATE")) return "Denied- Duplicate";
+  if (/RFI|INFO|INCOMPLETE/.test(u)) return "Action Required";
+  if (/DENI|REJECT/.test(u)) return "Denied- Other";
+  if (/CANCEL|WITHDRAW/.test(u)) return "Withdrawn App/Member Cancelled";
+  return "Pending";
+}
+const shown = b => b.Status || b.PortalStatus;
+function getPayment(carrier, agent) {
+  const r = S.rules[carrier] || { AIS: [], Summit: [] }, a = agent.trim().toLowerCase();
+  if (r.AIS.some(x => x.trim().toLowerCase() === a)) return ["Yes", "American Health Solutions"];
+  if (r.Summit.some(x => x.trim().toLowerCase() === a)) return ["N/A", CARTXT[carrier]];
+  return null;
+}
+function allAgents() { const s = new Map(); for (const c of CARRIERS) for (const a of [...S.rules[c].AIS, ...S.rules[c].Summit]) if (a.trim()) s.set(a.trim().toLowerCase(), a.trim()); for (const b of BOOK) if (b.PortalAgent) s.set(b.PortalAgent.toLowerCase(), b.PortalAgent); return [...s.values()].sort(); }
+const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+
+// ======================= reading files (only read, never changed) =======================
+function sheetGrid(ws) {
+  const out = []; if (!ws || !ws["!ref"]) return out; const r = XLSX.utils.decode_range(ws["!ref"]);
+  for (let R = r.s.r; R <= r.e.r; R++) {
+    const row = [];
+    for (let C = r.s.c; C <= r.e.c; C++) {
+      const c = ws[XLSX.utils.encode_cell({ r: R, c: C })]; let v = null;
+      if (c) {
+        if (c.t === "d" && c.v instanceof Date) v = { d: isoOf(c.v) };
+        else if (c.t === "n" && c.z && XLSX.SSF.is_date(c.z)) { const p = XLSX.SSF.parse_date_code(c.v); v = { d: `${p.y}-${pad(p.m)}-${pad(p.d)}` }; }
+        else v = c.v;
+      }
+      row.push(v);
+    }
+    out.push(row);
+  }
+  return out;
+}
+async function readInput(file) {
+  const f = { name: file.name, kind: "", agent: "", id: "", report: "", rows: [], crmCarriers: {}, crmAgents: {}, grid: null,
+    fileDate: isoOf(new Date(file.lastModified)), dateFrom: "the file's saved date", exportDate: (() => { const d = new Date(file.lastModified); return `${isoOf(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; })() };
+  const ext = file.name.toLowerCase().split(".").pop();
+  let g;
+  if (ext === "csv") { const wb = XLSX.read(await file.text(), { type: "string", raw: true }); g = sheetGrid(wb.Sheets[wb.SheetNames[0]]); }
+  else { const wb = XLSX.read(await file.arrayBuffer(), { type: "array", cellNF: true, cellDates: false }); g = sheetGrid(wb.Sheets[wb.SheetNames[0]]); }
+  if (!g.length) return f;
+  if (str(g[0][0]) === "CRM Policy Number") {
+    f.kind = "CRM"; f.grid = g;
+    for (let r = 1; r < g.length; r++) { const cv = str(g[r][6]); for (const c of CARRIERS) if (cv === CARTXT[c]) { f.crmCarriers[c] = (f.crmCarriers[c] || 0) + 1; const a = str(g[r][4]) || "(no Agent of Record)"; (f.crmAgents[c] ||= {})[a] = (f.crmAgents[c][a] || 0) + 1; } }
+    return f;
+  }
+  const find = t => { for (let r = 0; r < Math.min(g.length, 25); r++) for (let c = 0; c < g[r].length; c++) if (str(g[r][c]) === t) return r; return -1; };
+  const colsOf = hr => { const d = {}; g[hr].forEach((h, i) => { const k = str(h); if (k && !(k in d)) d[k] = i; }); return d; };
+  // Aetna Approved / Pending report (CSV or Excel)
+  for (let hr = 0; hr < Math.min(g.length, 25); hr++) {
+    const hd = g[hr].map(str);
+    if (!hd.includes("Writing Agent First Name") || !hd.includes("Application ID")) continue;
+    readAetna(f, hd, g.slice(hr + 1)); return f;
+  }
+  let hr = find("MbrLastName");
+  if (hr >= 0) {
+    f.kind = "Humana"; const col = colsOf(hr); const get = (r, n, d) => n in col ? (d ? iso(g[r][col[n]]) : str(g[r][col[n]])) : "";
+    for (let r = hr + 1; r < g.length; r++) {
+      const ln = get(r, "MbrLastName"); if (!ln) continue; const fn = get(r, "MbrFirstName"), st = get(r, "Status"), why = get(r, "Status Reason");
+      f.rows.push({ Carrier: "Humana", Customer: normName(fn + " " + ln), DOB: get(r, "Birth Date", 1), MedicareNumber: "", MemberID: get(r, "Humana ID"), ApplicationID: "", Report: "", PortalStatus: st, StatusReason: why, Status: getStatus("Humana", "", st, why), EffectiveDate: get(r, "Effective Date", 1), SignedDate: get(r, "Signature Date", 1) });
+    }
+    return f;
+  }
+  hr = find("Applicant Name");
+  if (hr >= 0) {
+    f.kind = "UHC"; const col = colsOf(hr); const get = (r, n, d) => n in col ? (d ? iso(g[r][col[n]]) : str(g[r][col[n]])) : "";
+    for (let r = 0; r < hr; r++) { const t = str(g[r][0]); let m = t.match(/WID\s*:\s*(\S+)/); if (m) f.id = m[1]; m = t.match(/Generated By .*?(\d{1,2}\/\d{1,2}\/\d{4})/); if (m) { f.fileDate = iso(m[1]); f.dateFrom = 'the report\'s "Generated" date'; } }
+    for (let r = hr + 1; r < g.length; r++) {
+      const an = get(r, "Applicant Name"); if (!an) continue; const pp = an.split(","); const nm = pp.length >= 2 ? pp.slice(1).join(",") + " " + pp[0] : an;
+      const st = get(r, "Application Status"), why = get(r, "Application Reason");
+      f.rows.push({ Carrier: "UHC", Customer: normName(nm), DOB: get(r, "Date Of Birth", 1), MedicareNumber: "", MemberID: "", ApplicationID: "", Report: "", PortalStatus: st, StatusReason: why, Status: getStatus("UHC", "", st, why), EffectiveDate: get(r, "Effective Date", 1), SignedDate: get(r, "Application Received", 1) });
+    }
+    if (f.id) { const m = AIDS.find(a => a.carrier === "UHC" && a.id === f.id); if (m) f.agent = m.agent; }
+    return f;
+  }
+  return f;
+}
+function readAetna(f, head, rows) {
+  f.kind = "Aetna"; const ix = {}; head.forEach((h, i) => { if (!(h in ix)) ix[h] = i; });
+  const txt = v => v == null ? "" : isD(v) ? v.d : typeof v === "number" ? (Number.isInteger(v) ? String(v) : String(v)) : String(v).trim();
+  const V = (r, n) => n in ix ? txt(r[ix[n]]) : "";
+  const approved = "Member Status" in ix; const rep = approved ? "Approved" : "Pending"; f.report = rep;
+  let m = f.name.match(/^(.+?)_Medicare/); if (m) f.agent = m[1].trim();
+  m = f.name.match(/_(20\d{6})\b/); if (m) { f.fileDate = iso(m[1]); f.dateFrom = "the date in the file name"; }
+  for (const r of rows) {
+    const fn = V(r, "First Name"), ln = V(r, "Last Name"); if (!(fn + ln)) continue;
+    const wa = (V(r, "Writing Agent First Name") + " " + V(r, "Writing Agent Last Name")).trim(); if (!f.agent && wa) f.agent = wa;
+    let st, why, eff;
+    if (approved) {
+      const ms = V(r, "Member Status"), td = iso(V(r, "Term Date")), ed = iso(V(r, "Coverage Effective Date"));
+      st = ms === "A" ? (td && !td.startsWith("3000") && ed && td <= ed ? `Cancelled before start (term ${td})` : td && !td.startsWith("3000") ? `Active (term date ${td})` : "Active") : ms === "T" ? `Terminated (term date ${td})` : ms;
+      why = V(r, "Term Reason Code"); eff = ed;
+    } else { st = V(r, "Pre-Submission Status"); why = V(r, "RFI Reason"); eff = V(r, "Effective Date"); }
+    f.rows.push({ Carrier: "Aetna", Customer: normName(fn + " " + ln), DOB: "", MedicareNumber: V(r, "Medicare Number").toUpperCase(), MemberID: V(r, "Member ID"), ApplicationID: V(r, "Application ID"), Report: rep, PortalStatus: st, StatusReason: why, Status: getStatus("Aetna", rep, st, why), EffectiveDate: iso(eff), SignedDate: iso(V(r, "Application Signed Date")) });
+  }
+}
+const bookKey = (r, agent) => `${r.Carrier}|${agent}|` + (r.ApplicationID ? "APP:" + r.ApplicationID : r.MemberID ? `MBR:${r.MemberID}|${r.EffectiveDate}` : `NM:${r.Customer}|${r.DOB}|${r.EffectiveDate}`);
+
+// ======================= add exports to the portal list =======================
+function importExports(files) {
+  const log = [], list = new Map(), orig = new Map();
+  for (const b of BOOK) { list.set(b.Key, b); orig.set(b.Key, shown(b)); }
+  const now = nowStamp(), seen = new Set();
+  for (const p of [...files].sort((a, b) => (a.report === "Approved" ? 1 : 0) - (b.report === "Approved" ? 1 : 0))) {
+    if (!p.agent) { log.push(`${p.name}: skipped - no agent picked`); continue; }
+    if (p.kind === "UHC" && p.id) { AIDS = AIDS.filter(a => !(a.carrier === "UHC" && a.id === p.id)); AIDS.push({ carrier: "UHC", id: p.id, agent: p.agent }); }
+    let n = 0;
+    for (const r of p.rows) {
+      const key = bookKey(r, p.agent);
+      if (seen.has(key) && r.Status === "Denied- Duplicate") continue; seen.add(key);
+      const old = list.get(key);
+      if (old && old.ExportDate > p.exportDate && old.ExportFile !== p.name) continue;
+      list.set(key, { ...r, Key: key, PortalAgent: p.agent, ExportFile: p.name, ExportDate: p.exportDate, FirstSeen: old ? old.FirstSeen : now }); n++;
+    }
+    log.push(`${p.name}: ${p.kind}${p.report ? " " + p.report : ""}, ${p.agent}'s portal, ${n} customers`);
+  }
+  let newN = 0; const changed = [];
+  for (const [k, r] of list) { if (!orig.has(k)) newN++; else if (orig.get(k) !== shown(r)) changed.push(`  ${r.Customer} (${r.Carrier}, ${r.PortalAgent}): ${orig.get(k)} -> ${shown(r)}`); }
+  BOOK = [...list.values()].sort((a, b) => (a.Carrier + a.PortalAgent + a.Customer).localeCompare(b.Carrier + b.PortalAgent + b.Customer));
+  log.push(`Portal list: ${BOOK.length} entries (${newN} new, ${changed.length} changed status)`);
+  if (changed.length) { log.push("Status changes since the last export:"); log.push(...changed); }
+  return log;
+}
+function knownAgents(c) { const since = isoOf(new Date(Date.now() - 45 * 864e5)); return [...new Set(BOOK.filter(b => b.Carrier === c && b.ExportDate >= since && b.PortalAgent).map(b => b.PortalAgent))].sort(); }
+function hasRecentAetna(agent, report) { const since = isoOf(new Date(Date.now() - Math.max(1, S.maxAge) * 864e5)); return BOOK.some(b => b.Carrier === "Aetna" && b.Report === report && same(b.PortalAgent, agent) && b.ExportDate >= since); }
+
+// ======================= compare a CRM file =======================
+const RESULTS = {}; let LAST_STATS = {};
+function compare(carrier, agents) {
+  const cf = CRM[carrier], g = cf.grid, CT = CARTXT[carrier], log = [];
+  const agentSet = new Set(agents.map(a => a.toLowerCase())), focus = agentSet.size > 0, has = a => agentSet.has(String(a).toLowerCase());
+  const who = !focus ? "" : agents.length === 1 ? agents[0] : `${agents.length} agents`;
+  const all = [];
+  for (let r = 1; r < g.length; r++) {
+    const v = Array.from({ length: 20 }, (_, i) => g[r][i] ?? null); if (!(str(v[0]) + str(v[5]))) continue;
+    all.push({ Row: r + 1, Vals: v, Pol: str(v[0]), Aor: str(v[4]), Sell: str(v[2]), Name: str(v[5]), NN: normName(v[5]), Car: str(v[6]), Med: str(v[7]).toUpperCase().replace(/[\s-]/g, ""), Eff: iso(v[8]), Sold: iso(v[1]), K: str(v[10]), M: str(v[12]), N: str(v[13]) });
+  }
+  let mine = all.filter(o => o.Car === CT);
+  if (!mine.length) { log.push(`This CRM file has no ${CT} customers.`); return { log }; }
+  const book = BOOK.filter(b => b.Carrier === carrier);
+  const byMed = new Map(), byName = new Map(), lastExport = new Map();
+  for (const b of book) { if (b.MedicareNumber) (byMed.get(b.MedicareNumber) || byMed.set(b.MedicareNumber, []).get(b.MedicareNumber)).push(b); (byName.get(b.Customer) || byName.set(b.Customer, []).get(b.Customer)).push(b); if (!lastExport.has(b.PortalAgent) || lastExport.get(b.PortalAgent) < b.ExportDate) lastExport.set(b.PortalAgent, b.ExportDate); }
+  const findP = o => {
+    if (o.Med && byMed.has(o.Med)) return { hits: byMed.get(o.Med), how: "Medicare Number" };
+    if (byName.has(o.NN)) return { hits: byName.get(o.NN), how: "name" };
+    const near = [...byName.keys()].filter(k => Math.abs(k.length - o.NN.length) <= 1 && lev(k, o.NN) <= 1);
+    if (near.length === 1) return { hits: byName.get(near[0]), how: `name 1 letter off (portal: ${near[0]})` };
+    const w = o.NN.split(" ").filter(Boolean);
+    if (w.length >= 2) { const part = [...byName.keys()].filter(k => { const pw = k.split(" "); return pw.length >= 2 && pw[0] === w[0] && (pw.includes(w[w.length - 1]) || w.includes(pw[pw.length - 1])); }); if (part.length === 1) return { hits: byName.get(part[0]), how: `name partly matches (portal: ${part[0]})` }; }
+    return null;
+  };
+  const best = (hits, o) => [...hits].sort((a, b) => ((a.EffectiveDate === o.Eff ? 0 : 1) - (b.EffectiveDate === o.Eff ? 0 : 1)) || ((a.PortalAgent === o.Aor ? 0 : 1) - (b.PortalAgent === o.Aor ? 0 : 1)) || ((a.Status === "Denied- Duplicate" ? 1 : 0) - (b.Status === "Denied- Duplicate" ? 1 : 0)) || b.SignedDate.localeCompare(a.SignedDate) || b.ExportDate.localeCompare(a.ExportDate))[0];
+  for (const o of mine) o.F = findP(o);
+  if (focus) { mine = mine.filter(o => has(o.Aor) || (o.F && o.F.hits.some(h => has(h.PortalAgent)))); if (!mine.length) { log.push(`No ${CT} customers for ${agents.join(", ")} in this CRM file.`); return { log }; } }
+  const sold = mine.map(o => o.Sold).filter(s => /^\d{4}-/.test(s)).sort();
+  const allSold = all.filter(o => o.Car === CT).map(o => o.Sold).filter(s => /^\d{4}-/.test(s)).sort();
+  let tag; const tm = cf.name.replace(/\.[^.]+$/, "").match(/(\d{1,2}\.\d{1,2}(?:-\d{1,2}(?:\.\d{1,2})?)?)/g);
+  if (tm) tag = tm[tm.length - 1]; else if (allSold.length) { const [a, b] = [allSold[0], allSold[allSold.length - 1]].map(s => s.split("-").map(Number)); tag = a.join() === b.join() ? `${a[1]}.${a[2]}` : a[1] === b[1] ? `${a[1]}.${a[2]}-${b[2]}` : `${a[1]}.${a[2]}-${b[1]}.${b[2]}`; } else { const d = new Date(); tag = `${d.getMonth() + 1}.${d.getDate()}`; }
+  const final = [], filled = [], fixAor = [], notFound = [], updated = [], matched = new Set();
+  for (const o of mine) {
+    const f = o.F; if (f) for (const h of f.hits) matched.add(h.Key);
+    if (o.K && o.M && o.N) { let needs = false; if (f) { const bf = best(f.hits, o); if ((bf.Status && bf.Status !== o.K) || bf.PortalAgent !== o.Aor) needs = true; } else if (focus) needs = true; if (!needs) { filled.push(o); continue; } }
+    const vals = [...o.Vals], notes = []; let aorFix = false, found = "", how = "", ps = "";
+    if (f) {
+      const b = best(f.hits, o), real = b.PortalAgent; found = real; how = f.how; ps = b.PortalStatus + (b.StatusReason ? " / " + b.StatusReason : "");
+      const others = [...new Set(f.hits.filter(h => h.PortalAgent !== real).map(h => `${h.PortalAgent} (${shown(h)})`))];
+      if (others.length) notes.push("Also in: " + others.join(", "));
+      if (b.Status) { if (o.K !== b.Status) { if (o.K) { notes.push(`CRM said '${o.K}'`); updated.push(`${o.Name} ${o.K} -> ${b.Status}`); } vals[10] = b.Status; } }
+      else notes.push(`Portal status '${b.PortalStatus}' has no CRM wording yet - left as is`);
+      if (!same(o.Aor, real)) { vals[4] = real; aorFix = true; notes.push(`CRM had Agent of Record '${o.Aor}'`); fixAor.push({ Customer: o.Name, Policy: o.Pol, Crm: o.Aor, Real: real, Selling: o.Sell, Status: b.Status, Others: others.join(", "), Sold: o.Sold }); }
+      const pay = getPayment(carrier, real);
+      if (!o.M && !o.N) { if (pay) { vals[12] = pay[0]; vals[13] = pay[1]; } else notes.push(`No ${carrier} payment rule for ${real} - payment left blank (add the agent in Settings)`); }
+      else if (pay && aorFix && (o.M !== pay[0] || o.N !== pay[1])) notes.push(`Payment '${o.M} / ${o.N}' kept - ${real}'s upline would be '${pay[0]} / ${pay[1]}'`);
+    } else {
+      const why = lastExport.has(o.Aor) ? `Missing from ${o.Aor}'s portal (export of ${lastExport.get(o.Aor)}) and not found in any other agent's portal` : `No portal export from ${o.Aor} added yet`;
+      notFound.push({ O: o, Why: why }); notes.push(why);
+    }
+    final.push({ O: o, Vals: vals, AorFix: aorFix, Found: found, How: how, PStatus: ps, Notes: notes });
+  }
+  let onlyPortal = [];
+  if (sold.length) {
+    const sh = (s, n) => { const [y, m, d] = s.split("-").map(Number); return isoOf(new Date(y, m - 1, d + n)); };
+    const from = sh(sold[0], -3), to = sh(sold[sold.length - 1], 3);
+    onlyPortal = book.filter(b => !matched.has(b.Key) && b.SignedDate >= from && b.SignedDate <= to && (!focus || has(b.PortalAgent))).sort((a, b) => (a.PortalAgent + a.Customer).localeCompare(b.PortalAgent + b.Customer));
+  }
+  // result model: the CRM file as sent, every row and column, with portal results filled in
+  const ready = final.filter(q => q.Found && str(q.Vals[10]));
+  const byRow = new Map(final.map(q => [q.O.Row, q])), foundRows = new Set(mine.filter(o => o.F).map(o => o.Row));
+  let width = 20; for (const row of g) for (let c = row.length - 1; c >= width; c--) if (str(row[c])) { width = c + 1; break; }
+  const model = { rows: [], width, fill: {}, comments: [], exp: ready.map(q => q.Vals[0]), name: `MAPD Final ${carrier} ${tag}.xlsx`, carrier, tag };
+  for (let r = 0; r < g.length; r++) {
+    const xr = r + 1, q = byRow.get(xr);
+    model.rows.push(Array.from({ length: width }, (_, c) => q && c < 20 ? q.Vals[c] : (g[r][c] ?? null)));
+    if (r === 0) continue;
+    if (q && q.AorFix) model.fill[xr] = "FFC0CB"; else if (foundRows.has(xr)) model.fill[xr] = "FFFF00"; else if (q && !q.Found) model.fill[xr] = "FFE2C4";
+    if (!q) continue; const o = q.O;
+    if (q.Found) { if (str(q.Vals[10]) !== o.K) model.comments.push([xr, 11, (o.K ? `CRM said '${o.K}'. ` : "") + `${q.Found}'s portal: ${q.PStatus}`]); }
+    else model.comments.push([xr, 11, q.Notes.join("\n")]);
+    if (q.AorFix) model.comments.push([xr, 5, `CRM had '${o.Aor}' - the customer is in ${q.Found}'s portal`]);
+    for (const nt of q.Notes.filter(x => x.includes("payment rule") || x.startsWith("Payment '"))) model.comments.push([xr, 13, nt]);
+    for (const nt of q.Notes.filter(x => x.startsWith("Also in:"))) model.comments.push([xr, 6, nt]);
+  }
+  model.comments.push([1, 1, `Copy of ${cf.name} (the CRM file itself was not changed). Yellow = found on the portal, filled in. Pink = found in a DIFFERENT agent's portal (column E shows that agent). Orange = missing from the portal. 'Export CSV' takes the changed rows, 4 columns.`]);
+  // Agent of Record log
+  const today = todayIso(), fixedNow = [];
+  for (const a of fixAor) if (!AOR.some(e => e.Carrier === carrier && e.Policy === a.Policy && e.State === "Open")) AOR.push({ Found: today, Carrier: carrier, Customer: a.Customer, Policy: a.Policy, DateSold: a.Sold, SellingAgent: a.Selling, CrmAgent: a.Crm, PortalAgent: a.Real, PortalStatus: a.Status, CrmFile: cf.name, State: "Open", FixedOn: "" });
+  for (const e of AOR.filter(e => e.Carrier === carrier && e.State === "Open")) { const now = mine.find(o => o.Pol === e.Policy); if (now && same(now.Aor, e.PortalAgent)) { e.State = "Fixed"; e.FixedOn = today; fixedNow.push(`${e.Customer} (${e.CrmAgent} -> ${e.PortalAgent})`); } }
+  // missing lists
+  for (const q of notFound) { const e = MISS.find(m => m.Type === "Missing from the portal" && m.Carrier === carrier && m.State !== "Resolved" && (q.O.Pol ? m.Policy === q.O.Pol : m.Customer === q.O.Name)); if (!e) MISS.push({ Type: "Missing from the portal", Carrier: carrier, Customer: q.O.Name, Policy: q.O.Pol, Agent: q.O.Aor, Details: q.Why, Found: today, State: "Open", SeenOn: "" }); else e.Details = q.Why; }
+  for (const b of onlyPortal) { const det = `On ${b.PortalAgent}'s portal: ${shown(b)}, signed ${b.SignedDate}, effective ${b.EffectiveDate}`; const e = MISS.find(m => m.Type === "Missing from the CRM" && m.Carrier === carrier && m.State !== "Resolved" && m.Customer === b.Customer && m.Agent === b.PortalAgent); if (!e) MISS.push({ Type: "Missing from the CRM", Carrier: carrier, Customer: b.Customer, Policy: "", Agent: b.PortalAgent, Details: det, Found: today, State: "Open", SeenOn: "" }); else e.Details = det; }
+  const crmNames = new Set(all.filter(o => o.Car === CT).map(o => o.NN)), nowFound = new Set(mine.filter(o => o.F).map(o => o.Pol)); let cleared = 0;
+  for (const m of MISS.filter(m => m.Carrier === carrier && m.State !== "Resolved")) {
+    if (m.Type === "Missing from the portal" && m.Policy && nowFound.has(m.Policy)) { m.State = "Resolved"; m.SeenOn = today; cleared++; }
+    else if (m.Type === "Missing from the CRM" && (crmNames.has(m.Customer) || book.some(b => b.Customer === m.Customer && b.PortalAgent === m.Agent && matched.has(b.Key)))) { m.State = "Resolved"; m.SeenOn = today; cleared++; }
+  }
+  // progress per agent
+  LAST_STATS = {};
+  const groups = {}; for (const o of mine) { const a = o.Aor || "(no Agent of Record)"; (groups[a] ||= []).push(o); }
+  for (const [a, rows] of Object.entries(groups)) { if (focus && !has(a)) continue; LAST_STATS[a] = [rows.length, rows.filter(o => o.F).length, rows.filter(o => !o.F).length]; }
+  if (focus) for (const a of agents) if (!Object.keys(LAST_STATS).some(k => same(k, a))) LAST_STATS[a] = [0, 0, 0];
+  // short report
+  const fr = final.filter(q => q.Found), cnt = {}; for (const q of fr) cnt[str(q.Vals[10])] = (cnt[str(q.Vals[10])] || 0) + 1;
+  log.push(`${who ? who + " - " : ""}${carrier}: ${mine.length} customers checked (${filled.length} already up to date in the CRM)`);
+  log.push(`  Found on the portal: ${fr.length}` + (fr.length ? "  (" + Object.entries(cnt).map(([k, v]) => `${v} ${k}`).join(", ") + ")" : ""));
+  if (updated.length) log.push(`  Status different from the CRM (updated): ${updated.length}  - ${updated.join(", ")}`);
+  log.push(`  Missing from the portal: ${notFound.length}` + (notFound.length ? "  - " + notFound.map(q => q.O.Name).join(", ") : ""));
+  log.push(`  Missing from the CRM: ${onlyPortal.length}` + (onlyPortal.length && onlyPortal.length <= 12 ? "  - " + onlyPortal.map(b => b.Customer).join(", ") : ""));
+  log.push(`  Wrong Agent of Record?: ${fixAor.length}` + (fixAor.length ? "  - " + fixAor.map(a => `${a.Customer} (CRM: ${a.Crm}, portal: ${a.Real})`).join(", ") : ""));
+  if (fixedNow.length) log.push("  Agent of Record now fixed in the CRM: " + fixedNow.join("; "));
+  if (cleared) log.push(`  Cleared from the Missing lists (they turned up): ${cleared}`);
+  log.push(`  Changed rows for the CRM: ${ready.length} - check the result file, then click 'Export CSV'`);
+  return { log, model };
+}
+
+// ======================= result file + CSV =======================
+function excelDate(isoS) { const [y, m, d] = isoS.split("-").map(Number); return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5; }
+function buildWorkbook(m) {
+  const ws = {}; const W = [12, 11, 16, 16, 18, 22, 16, 14, 11, 16, 26, 14, 11, 24, 12, 9, 10, 10, 10, 10];
+  m.rows.forEach((row, r) => row.forEach((v, c) => {
+    if (v == null || v === "") return; const a = XLSX.utils.encode_cell({ r, c }); let cell;
+    if (isD(v)) cell = { t: "n", v: excelDate(v.d), z: "mm/dd/yyyy" }; else if (typeof v === "number") cell = { t: "n", v }; else cell = { t: "s", v: String(v) };
+    const fill = r === 0 ? "D6DCE4" : m.fill[r + 1]; if (fill) cell.s = { fill: { patternType: "solid", fgColor: { rgb: fill } }, font: r === 0 ? { bold: true } : undefined };
+    ws[a] = cell;
+  }));
+  for (const r in m.fill) for (let c = 0; c < m.width; c++) { const a = XLSX.utils.encode_cell({ r: r - 1, c }); if (!ws[a]) ws[a] = { t: "s", v: "" }; ws[a].s = { fill: { patternType: "solid", fgColor: { rgb: m.fill[r] } } }; }
+  const cm = {}; for (const [r, c, t] of m.comments) { const a = XLSX.utils.encode_cell({ r: r - 1, c: c - 1 }); (cm[a] ||= []).push(t); }
+  for (const [a, ts] of Object.entries(cm)) { if (!ws[a]) ws[a] = { t: "s", v: "" }; ws[a].c = [{ a: "MAPD Review", t: ts.join("\n") }]; ws[a].c.hidden = true; }
+  ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: m.rows.length - 1, c: m.width - 1 } });
+  ws["!cols"] = Array.from({ length: m.width }, (_, i) => ({ wch: W[i] || 14 })); ws["!autofilter"] = { ref: ws["!ref"] }; ws["!freeze"] = { xSplit: 0, ySplit: 1 };
+  const ex = XLSX.utils.aoa_to_sheet([["CRM Policy Number"], ...m.exp.map(p => [str(p)])]);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "CRM"); XLSX.utils.book_append_sheet(wb, ex, "_export");
+  wb.Workbook = { Sheets: [{ Hidden: 0 }, { Hidden: 1 }] }; return wb;
+}
+function downloadBlob(name, data, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+const csvCell = s => /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+function csvFromModel(m) {
+  const lines = ["CRM Policy Number,Carrier Portal Status,Submitted for Payment,Expected Payment From"], pick = new Set(m.exp.map(str));
+  for (let r = 1; r < m.rows.length; r++) { const row = m.rows[r]; const p = str(row[0]); if (p && pick.has(p)) lines.push([row[0], row[10], row[12], row[13]].map(x => csvCell(str(x))).join(",")); }
+  return { text: "﻿" + lines.join("\r\n") + "\r\n", n: lines.length - 1 };
+}
+
+// ======================= UI =======================
+const $ = id => document.getElementById(id);
+const AUTO = "The agents whose exports I drop";
+let busy = false, missTab = "Missing from the CRM";
+function show(p) { document.querySelectorAll(".page").forEach(x => x.classList.toggle("on", x.id === "p-" + p)); document.querySelectorAll(".nav button").forEach(b => b.classList.toggle("on", b.dataset.p === p)); if (p === "missing") fillMissing(); if (p === "aor") fillAor(); if (p === "settings") loadSettingsPage(); if (p === "lookup") $("q").focus(); }
+document.querySelectorAll(".nav button").forEach(b => b.onclick = () => show(b.dataset.p));
+const work = () => $("work").value, shows = c => work() === "All carriers" || same(c, work());
+function write(s) { const l = $("log"); l.textContent += s + "\n"; l.scrollTop = l.scrollHeight; }
+function modal(title, text, buttons, extra) {
+  return new Promise(res => {
+    $("mTitle").textContent = title; $("mText").textContent = text; $("mExtra").innerHTML = ""; if (extra) $("mExtra").appendChild(extra);
+    const row = $("mBtns"); row.innerHTML = "";
+    for (const [label, val, cls] of buttons) { const b = document.createElement("button"); b.className = "btn " + (cls || "s"); b.textContent = label; b.onclick = () => { $("modal").classList.remove("on"); res(val); }; row.appendChild(b); }
+    $("modal").classList.add("on");
+  });
+}
+async function askAgent(f) {
+  const wrap = document.createElement("div"); const inp = document.createElement("input"); inp.type = "text"; inp.setAttribute("list", "agentList"); inp.style.width = "100%"; inp.placeholder = "Agent of Record";
+  const dl = document.createElement("datalist"); dl.id = "agentList"; dl.innerHTML = allAgents().map(a => `<option value="${esc(a)}">`).join(""); wrap.append(inp, dl);
+  setTimeout(() => inp.focus(), 50);
+  const ok = await modal("Whose portal is this?", `${f.kind} export: ${f.name}\n${f.rows.length} customer(s), e.g. ${f.rows.slice(0, 3).map(r => r.Customer).join(", ")}`, [["Skip file", false], ["OK", true, "p"]], wrap);
+  return ok && inp.value.trim() ? inp.value.trim() : null;
+}
+function loadAgents() { const keep = $("agentPick").value; const items = [AUTO, "All agents", ...allAgents()]; $("agentPick").innerHTML = items.map(a => `<option>${esc(a)}</option>`).join(""); $("agentPick").value = items.includes(keep) ? keep : AUTO; }
+function refreshAll() { updateCrm(); updateProgress(); updateMissingCount(); $("cover").textContent = "Exports added: " + CARRIERS.map(c => `${c} ${new Set(BOOK.filter(b => b.Carrier === c).map(b => b.PortalAgent)).size}`).join(", "); }
+function updateCrm() {
+  const parts = CARRIERS.filter(shows).filter(c => CRM[c]);
+  if (!parts.length) { $("crmName").textContent = "None yet"; $("crmSub").textContent = work() === "All carriers" ? "Drop your CRM MAPD Review file once" : `Drop your ${work()} CRM MAPD Review file once`; return; }
+  $("crmName").textContent = parts.map(c => CRM[c].name).join("  |  "); $("crmName").title = parts.map(c => `${c}: ${CRM[c].name} (loaded ${CRM[c].loaded})`).join("\n");
+  $("crmSub").textContent = parts.map(c => `${c} ${CRM[c].loaded.split(" ")[0]}`).join("  |  ");
+}
+function updateProgress() {
+  const rows = [], left = []; let total = 0, done = 0, found = 0, missing = 0;
+  for (const car of CARRIERS.filter(shows)) {
+    const cf = CRM[car]; if (!cf) continue; const st = cf.stats || {};
+    const names = [...new Set([...Object.keys(cf.agentTotals || {}), ...Object.keys(st)])].sort((a, b) => ((a in st) - (b in st)) || a.localeCompare(b));
+    for (const a of names) { const s = st[a]; total++; if (s) { done++; found += s[1]; missing += s[2]; } else left.push(`${a} (${car})`); rows.push({ car, a, n: (cf.agentTotals || {})[a] || 0, s }); }
+  }
+  const one = work() !== "All carriers";
+  $("progT").innerHTML = `<tr>${one ? "" : "<th>Carrier</th>"}<th>Agent of Record</th><th>In CRM</th><th>Status</th><th>Found</th><th>Missing</th></tr>` + rows.map(r => `<tr>${one ? "" : `<td>${r.car}</td>`}<td>${esc(r.a)}</td><td>${r.n}</td><td>${!r.s ? '<span class="pill p-no">Not yet</span>' : r.s[2] > 0 ? '<span class="pill p-miss">Check missing</span>' : '<span class="pill p-ok">Done</span>'}</td><td>${r.s ? r.s[1] : ""}</td><td>${r.s ? r.s[2] : ""}</td></tr>`).join("");
+  $("agentsNum").textContent = total ? `${done} / ${total}` : "-"; $("agentsBar").style.width = total ? (100 * done / total) + "%" : "0";
+  $("foundNum").textContent = found; $("foundSub").textContent = missing ? `${missing} of the checked customers are missing from the portal` : "customers matched so far";
+  const who = one ? `${work()} agents in the CRM file` : "Agents in the CRM files";
+  $("progTitle").textContent = !total ? `${who} - drop the ${one ? work() + " " : ""}CRM MAPD Review file first` : !left.length ? `${who} - all ${total} checked` : `${who} - ${done} of ${total} checked`;
+  return left;
+}
+function updateMissingCount() { const n = MISS.filter(m => m.State === "Open" && shows(m.Carrier)).length; $("missNum").textContent = n; $("navMiss").textContent = n ? `Missing lists  (${n})` : "Missing lists"; $("missBtn").textContent = n ? `Missing lists (${n})` : "Missing lists"; }
+
+// drop / browse
+const drop = $("drop");
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); startFiles([...e.dataTransfer.files]); });
+$("browse").onclick = () => $("fileIn").click(); $("changeCrm").onclick = () => $("fileIn").click();
+$("fileIn").onchange = e => { startFiles([...e.target.files]); e.target.value = ""; };
+$("work").onchange = () => { S.work = work(); persist(); refreshAll(); if ($("p-missing").classList.contains("on")) fillMissing(); if ($("p-aor").classList.contains("on")) fillAor(); };
+
+async function startFiles(files) {
+  if (busy || !files.length) return; busy = true; $("log").textContent = ""; $("status").textContent = "";
+  try {
+    if (typeof XLSX === "undefined") { await modal("Can't read Excel files", "The free Excel library didn't load. This page needs an internet connection to load it - check the connection and reopen the page.", [["OK", 1, "p"]]); return; }
+    write(`Reading ${files.length} file(s)...`);
+    const inputs = []; for (const f of files) { try { inputs.push(await readInput(f)); } catch (e) { inputs.push({ name: f.name, kind: "ERR:" + e.message }); } }
+    const exports = [], ignored = []; let crm = null; const wk = work(), maxAge = Math.max(0, Number(S.maxAge) || 0);
+    for (const f of inputs) {
+      if (f.kind.startsWith("ERR:")) { write(`  ${f.name} - can't read it (${f.kind.slice(4)})`); continue; }
+      const fileCar = f.kind === "CRM" ? Object.keys(f.crmCarriers).join("/") : f.kind;
+      if (wk !== "All carriers" && f.kind && (f.kind === "CRM" ? !(wk in f.crmCarriers) : f.kind !== wk)) { ignored.push(`${f.name}\n   is ${/^[AEIOU]/.test(fileCar) ? "an" : "a"} ${fileCar} ${f.kind === "CRM" ? "CRM file" : "portal export"}, but you are working on ${wk}.`); write(`  ${f.name} - IGNORED: ${fileCar} file, you are working on ${wk}`); continue; }
+      if (f.kind && f.kind !== "CRM") { const [y, m, d] = f.fileDate.split("-").map(Number); const age = Math.round((new Date(new Date().toDateString()) - new Date(y, m - 1, d)) / 864e5);
+        if (age > maxAge || age < 0) { ignored.push(`${f.name}\n   is dated ${longDate(f.fileDate)} (${f.dateFrom}) - ` + (age < 0 ? "that is in the future." : `${age} days old. Only exports from the last ${maxAge} days are used.`)); write(`  ${f.name} - IGNORED: dated ${f.fileDate}`); continue; } }
+      if (f.kind === "CRM") { if (crm) { write(`  ${f.name} - only one CRM file at a time, skipped`); continue; } crm = f; write(`  ${f.name} - CRM file (${Object.entries(f.crmCarriers).map(([k, v]) => k + " " + v).join(", ")})`); continue; }
+      if (!f.kind) { write(`  ${f.name} - not a CRM file or a Humana / UHC / Aetna portal export, skipped`); continue; }
+      if (!f.agent) { const a = await askAgent(f); if (!a) { write(`  ${f.name} - skipped (no agent picked)`); continue; } f.agent = a; }
+      write(`  ${f.name} - ${f.kind}${f.report ? " " + f.report + " report" : " export"} from ${f.agent}'s portal`); exports.push(f);
+    }
+    const ag = {}; for (const x of exports.filter(x => x.kind === "Aetna")) (ag[x.agent.toLowerCase()] ||= { name: x.agent, reps: new Set() }).reps.add(x.report);
+    for (const { name, reps } of Object.values(ag)) {
+      if (reps.has("Approved") && reps.has("Pending")) write(`  ${name} (Aetna): Approved + Pending reports - checked together as one agent`);
+      else { const have = [...reps][0] || "Approved", other = have === "Approved" ? "Pending" : "Approved";
+        write(hasRecentAetna(name, other) ? `  ${name} (Aetna): ${have} report now + the ${other} report added earlier - checked together` : `  ${name} (Aetna): only the ${have} report was dropped - drop ${name}'s ${other} report too so ${other === "Pending" ? "pending applications" : "approved policies"} are checked as well.`); }
+    }
+    if (ignored.length) await modal("Some files were ignored", "These files were NOT used:\n\n" + ignored.join("\n\n") + `\n\nToday is ${longDate(todayIso())}. Download a fresh export, or change "Working on" if you meant that carrier.`, [["OK", 1, "p"]]);
+    const pick = $("agentPick").value;
+    if (crm) {
+      if (!Object.keys(crm.crmCarriers).length) { write("  That CRM file has no Humana, UHC or Aetna customers - kept the previous one."); crm = null; }
+      else { const d = new Date(); const loaded = `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+        for (const c of Object.keys(crm.crmCarriers)) CRM[c] = { name: crm.name, loaded, grid: crm.grid, agentTotals: crm.crmAgents[c] || {}, stats: {}, agents: [], allAgents: false };
+        write(`  This is now the ${Object.keys(crm.crmCarriers).join(" / ")} CRM file in use - next time just drop the portal exports.`); }
+    }
+    const plan = [];
+    if (pick === AUTO) {
+      for (const c of CARRIERS) {
+        const dropped = [...new Set(exports.filter(x => x.kind === c).map(x => x.agent))]; const crmNow = crm && c in crm.crmCarriers;
+        if (!dropped.length && !crmNow) continue; const cf = CRM[c]; if (!cf) { write(`  ${c} exports added - drop the ${c} CRM MAPD Review file once to check them against it.`); continue; }
+        const agents = [...new Set([...knownAgents(c), ...dropped])].sort(); if (!agents.length) { write(`  Now drop the agents' ${c} portal exports (one at a time or several at once).`); continue; }
+        cf.agents = agents; plan.push([c, cf.allAgents ? [] : agents]);
+      }
+    } else {
+      for (const c of (crm ? Object.keys(crm.crmCarriers) : CARRIERS.filter(c => CRM[c]))) { const cf = CRM[c]; if (!cf) continue; if (pick === "All agents") cf.allAgents = true; else if (!cf.agents.some(a => same(a, pick))) cf.agents.push(pick); plan.push([c, cf.allAgents ? [] : [...cf.agents]]); }
+    }
+    for (const [c, a] of plan) write(`  ${c} result file now covers: ${a.length ? a.join(", ") : "all agents"}  (CRM file: ${CRM[c].name})`);
+    if (!exports.length && !plan.length) { persist(); return; }
+    write(""); write("Working..."); write(""); $("dropIdle").style.display = "none"; $("dropBusy").style.display = "block"; await new Promise(r => setTimeout(r, 30));
+    if (exports.length) { importExports(exports).forEach(write); write(""); }
+    for (const [c, a] of plan) { const { log, model } = compare(c, a); if (model) { Object.assign(CRM[c].stats, LAST_STATS); RESULTS[c] = model; } log.forEach(write); if (model) write("  Result file ready: " + model.name + "  (click 'Download result file')"); write(""); }
+    persist();
+    const left = updateProgress();
+    if (plan.length) write(left.length ? `Still to check (${left.length}): ${left.join(", ")}  - drop their portal exports any time, one or many at once.` : "ALL AGENTS IN THE CRM FILE ARE CHECKED. See 'Missing lists' for anyone still missing, then click 'Export CSV'.");
+    const rs = Object.values(RESULTS); write(rs.length ? "Download the result file to check it, then click 'Export CSV'. Your CRM file was not changed." : "Done.");
+    $("status").textContent = rs.length ? "Result ready - " + rs.map(m => m.name).join(", ") : "";
+  } catch (e) { write("Something went wrong: " + e.message); console.error(e); }
+  finally { busy = false; $("dropIdle").style.display = "block"; $("dropBusy").style.display = "none"; $("dlRes").disabled = $("csvBtn").disabled = !Object.keys(RESULTS).length; loadAgents(); refreshAll(); }
+}
+$("dlRes").onclick = () => { for (const m of Object.values(RESULTS)) XLSX.writeFile(buildWorkbook(m), m.name); };
+$("csvBtn").onclick = () => { for (const m of Object.values(RESULTS)) { const { text, n } = csvFromModel(m); const nm = `${m.carrier} Ready for Import ${m.tag}.csv`; downloadBlob(nm, text, "text/csv;charset=utf-8"); write(`Exported: ${nm}  (${n} policies)`); $("status").textContent = `CSV saved - ${n} policies`; } };
+
+// look up
+function search() {
+  const q = $("q").value.trim(); if (!q) return; const id = q.toUpperCase().replace(/[\s-]/g, ""), words = normName(q).split(" ").filter(Boolean);
+  let hits = BOOK.filter(r => (id.length >= 5 && (r.MedicareNumber === id || String(r.MemberID).toUpperCase() === id || String(r.ApplicationID).toUpperCase() === id)) || (words.length && words.every(w => (" " + r.Customer + " ").includes(w))));
+  if (!hits.length && words.length >= 2) { const nn = words.join(" "); hits = BOOK.filter(r => Math.abs(r.Customer.length - nn.length) <= 1 && lev(r.Customer, nn) <= 1); }
+  hits.sort((a, b) => (a.Customer + a.Carrier).localeCompare(b.Customer + b.Carrier));
+  $("qT").innerHTML = "<tr><th>Customer</th><th>Carrier</th><th>Agent's portal</th><th>Status</th><th>Effective</th><th>Signed</th><th>Medicare #</th></tr>" + hits.map(h => `<tr><td>${esc(h.Customer)}</td><td>${h.Carrier}</td><td>${esc(h.PortalAgent)}</td><td>${esc(shown(h))}</td><td>${h.EffectiveDate}</td><td>${h.SignedDate}</td><td>${esc(h.MedicareNumber)}</td></tr>`).join("");
+  const ag = [...new Set(hits.map(h => `${h.PortalAgent} (${h.Carrier})`))];
+  $("qInfo").innerHTML = !hits.length ? '<div class="info warn"><b>Not found</b> - not in any portal export you\'ve added.</div>' : ag.length === 1 ? `<div class="info ok"><b>Found</b> - in ${esc(hits[0].PortalAgent)}'s ${hits[0].Carrier} portal.</div>` : `<div class="info bad"><b>Shows up in ${ag.length} portals</b> - ${esc(ag.join(", "))}. Check who the real Agent of Record is.</div>`;
+}
+$("qBtn").onclick = search; $("q").onkeydown = e => { if (e.key === "Enter") search(); };
+
+// missing lists
+$("tabCrm").onclick = () => { missTab = "Missing from the CRM"; fillMissing(); }; $("tabPortal").onclick = () => { missTab = "Missing from the portal"; fillMissing(); };
+$("showSeen").onchange = fillMissing;
+function fillMissing() {
+  const cnt = t => MISS.filter(m => m.Type === t && shows(m.Carrier) && m.State === "Open").length;
+  $("tabCrm").textContent = `Missing from the CRM (${cnt("Missing from the CRM")})`; $("tabPortal").textContent = `Missing from the portal (${cnt("Missing from the portal")})`;
+  $("tabCrm").classList.toggle("on", missTab === "Missing from the CRM"); $("tabPortal").classList.toggle("on", missTab !== "Missing from the CRM");
+  const rows = MISS.map((m, i) => [m, i]).filter(([m]) => m.Type === missTab && shows(m.Carrier) && (m.State === "Open" || ($("showSeen").checked && m.State === "Seen"))).sort(([a], [b]) => (a.Carrier + a.Agent + a.Customer).localeCompare(b.Carrier + b.Agent + b.Customer));
+  $("mT").innerHTML = "<tr><th>Seen</th><th>Carrier</th><th>Customer</th><th>CRM Policy #</th><th>Agent</th><th>Found on</th><th>Details</th></tr>" + (rows.length ? rows.map(([m, i]) => `<tr><td><input type="checkbox" data-i="${i}" ${m.State === "Seen" ? "checked" : ""}></td><td>${m.Carrier}</td><td>${esc(m.Customer)}</td><td>${esc(m.Policy)}</td><td>${esc(m.Agent)}</td><td>${m.Found}</td><td>${esc(m.Details)}</td></tr>`).join("") : '<tr><td colspan="7" style="color:#888;padding:20px">Nothing left here.</td></tr>');
+  $("mT").querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = () => { const m = MISS[cb.dataset.i]; m.State = cb.checked ? "Seen" : "Open"; m.SeenOn = cb.checked ? todayIso() : ""; persist(); fillMissing(); updateMissingCount(); });
+}
+// agent of record
+$("aorF").onchange = fillAor;
+function fillAor() {
+  const all = AOR.filter(r => shows(r.Carrier)), st = $("aorF").value; const rows = all.filter(r => st === "All" || r.State === st).sort((a, b) => b.Found.localeCompare(a.Found));
+  $("aorT").innerHTML = "<tr><th>State</th><th>Found</th><th>Carrier</th><th>Customer</th><th>CRM Policy #</th><th>Selling Agent</th><th>CRM said</th><th>Real agent (portal)</th><th>Fixed on</th></tr>" + rows.map(r => `<tr><td>${r.State}</td><td>${r.Found}</td><td>${r.Carrier}</td><td>${esc(r.Customer)}</td><td>${esc(r.Policy)}</td><td>${esc(r.SellingAgent)}</td><td>${esc(r.CrmAgent)}</td><td>${esc(r.PortalAgent)}</td><td>${r.FixedOn}</td></tr>`).join("");
+  const by = {}; for (const r of all) by[r.SellingAgent] = (by[r.SellingAgent] || 0) + 1;
+  $("aorSum").textContent = `${all.filter(r => r.State === "Open").length} open, ${all.filter(r => r.State === "Fixed").length} fixed` + (Object.keys(by).length ? "   |   most wrong entries: " + Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v}`).join(", ") : "");
+}
+function aorExcel() {
+  const rows = AOR.filter(r => shows(r.Carrier)).sort((a, b) => (a.State === "Open" ? 0 : 1) - (b.State === "Open" ? 0 : 1) || b.Found.localeCompare(a.Found));
+  if (!rows.length) { modal("Agent of Record log", "No wrong Agent of Record found yet. Checking a CRM file adds them here.", [["OK", 1, "p"]]); return; }
+  const ws = XLSX.utils.aoa_to_sheet([["Still wrong?", "Found", "Carrier", "Customer", "CRM Policy Number", "Selling Agent", "CRM said", "Real agent (portal)", "Portal Status", "CRM file"], ...rows.map(e => [e.State === "Open" ? "Yes" : "Fixed " + e.FixedOn, e.Found, e.Carrier, e.Customer, e.Policy, e.SellingAgent, e.CrmAgent, e.PortalAgent, e.PortalStatus, e.CrmFile])]);
+  ws["!cols"] = [14, 12, 10, 26, 18, 22, 22, 22, 22, 30].map(w => ({ wch: w })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Wrong Agent of Record"); XLSX.writeFile(wb, "Wrong Agent of Record list.xlsx");
+}
+$("aorX").onclick = aorExcel; $("aorX2").onclick = aorExcel;
+// settings
+let setShown = null;
+function loadSettingsPage() { $("setAge").value = S.maxAge; $("setMsg").textContent = ""; $("setCar").value = CARRIERS.includes(work()) ? work() : "Aetna"; showRule(); }
+const lines = t => [...new Map(t.split("\n").map(x => x.trim()).filter(Boolean).map(x => [x.toLowerCase(), x])).values()];
+function keepRule() { if (setShown) S.rules[setShown] = { AIS: lines($("setAis").value), Summit: lines($("setSum").value) }; }
+function showRule() { setShown = $("setCar").value; $("setAis").value = S.rules[setShown].AIS.join("\n"); $("setSum").value = S.rules[setShown].Summit.join("\n"); }
+$("setCar").onchange = () => { keepRule(); showRule(); };
+$("setSave").onclick = () => { keepRule(); S.maxAge = Math.max(0, Math.min(60, Number($("setAge").value) || 0)); persist(); loadAgents(); $("setMsg").textContent = "Saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
+$("wipe").onclick = async () => { if (await modal("Clear all saved data?", "This removes the portal list, CRM files in use, Missing lists, Agent of Record log and settings saved in THIS browser. Your files on the computer are not touched.", [["Cancel", false], ["Clear everything", true, "p"]])) { Object.keys(localStorage).filter(k => k.startsWith("smr_")).forEach(k => localStorage.removeItem(k)); location.reload(); } };
+
+// today + calendar
+let calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1), calToday = todayIso();
+function drawCal() {
+  $("calTitle").textContent = `${MONTHS[calMonth.getMonth()]} ${calMonth.getFullYear()}`;
+  const off = calMonth.getDay(), days = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 0).getDate(), rows = Math.ceil((off + days) / 7);
+  let h = ["S", "M", "T", "W", "T", "F", "S"].map(d => `<div class="w">${d}</div>`).join("");
+  for (let i = 0; i < rows * 7; i++) { const d = new Date(calMonth.getFullYear(), calMonth.getMonth(), 1 - off + i); const cls = ["c"]; if (d.getMonth() !== calMonth.getMonth()) cls.push("o"); else if (d.getDay() === 0 || d.getDay() === 6) cls.push("we"); if (isoOf(d) === todayIso()) cls.push("t"); h += `<div class="${cls.join(" ")}" title="${longDate(isoOf(d))}">${d.getDate()}</div>`; }
+  $("calG").innerHTML = h;
+}
+$("calPrev").onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); drawCal(); };
+$("calNext").onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); drawCal(); };
+$("calTitle").onclick = () => { calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1); drawCal(); };
+function tick() { const n = new Date(); $("tDay").textContent = n.getDate(); $("tWd").textContent = DAYS[n.getDay()]; $("tMo").textContent = `${MONTHS[n.getMonth()]} ${n.getFullYear()}`; $("tTm").textContent = n.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }); if (todayIso() !== calToday) { calToday = todayIso(); calMonth = new Date(n.getFullYear(), n.getMonth(), 1); drawCal(); } }
+
+// start
+$("work").value = S.work || "All carriers"; loadAgents(); refreshAll(); drawCal(); tick(); setInterval(tick, 1000);
+// test hook (used only for automated testing): window.__test(files) runs a drop with File objects
+window.__test = async files => { await startFiles(files); return $("log").textContent; };
+window.__results = () => RESULTS; window.__build = m => buildWorkbook(m); window.__csv = m => csvFromModel(m);
+</script>
+</body>
+</html>
