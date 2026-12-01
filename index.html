@@ -347,7 +347,7 @@ function compare(carrier, agents) {
   };
   const best = (hits, o) => [...hits].sort((a, b) => ((a.EffectiveDate === o.Eff ? 0 : 1) - (b.EffectiveDate === o.Eff ? 0 : 1)) || ((a.PortalAgent === o.Aor ? 0 : 1) - (b.PortalAgent === o.Aor ? 0 : 1)) || ((a.Status === "Denied- Duplicate" ? 1 : 0) - (b.Status === "Denied- Duplicate" ? 1 : 0)) || b.SignedDate.localeCompare(a.SignedDate) || b.ExportDate.localeCompare(a.ExportDate))[0];
   for (const o of mine) o.F = findP(o);
-  if (focus) { mine = mine.filter(o => has(o.Aor) || (o.F && o.F.hits.some(h => has(h.PortalAgent)))); if (!mine.length) { log.push(`No ${CT} customers for ${agents.join(", ")} in this CRM file.`); return { log }; } }
+  if (focus) { mine = mine.filter(o => has(o.Aor) || (o.F && o.F.hits.some(h => has(h.PortalAgent)))); if (!mine.length) log.push(`No ${CT} customers for ${agents.join(", ")} in this CRM file - checking their portal customers against it anyway.`); }
   const sold = mine.map(o => o.Sold).filter(s => /^\d{4}-/.test(s)).sort();
   const allSold = all.filter(o => o.Car === CT).map(o => o.Sold).filter(s => /^\d{4}-/.test(s)).sort();
   let tag; const tm = cf.name.replace(/\.[^.]+$/, "").match(/(\d{1,2}\.\d{1,2}(?:-\d{1,2}(?:\.\d{1,2})?)?)/g);
@@ -376,8 +376,10 @@ function compare(carrier, agents) {
   let onlyPortal = [];
   // only portal customers signed on the same date(s) as this CRM file, and never one an earlier CRM file already had
   const crmDays = new Set(allSold), seen = SEEN[carrier] ||= { names: {}, meds: {} };
+  // an earlier CRM file only counts when it was for a different date - for today's date(s) the CRM file just loaded is what counts
+  const doneBefore = d => !!d && !crmDays.has(d);
   if (crmDays.size) {
-    onlyPortal = book.filter(b => !matched.has(b.Key) && crmDays.has(b.SignedDate) && !seen.names[b.Customer] && !(b.MedicareNumber && seen.meds[b.MedicareNumber]) && (!focus || has(b.PortalAgent)))
+    onlyPortal = book.filter(b => !matched.has(b.Key) && crmDays.has(b.SignedDate) && !doneBefore(seen.names[b.Customer]) && !(b.MedicareNumber && doneBefore(seen.meds[b.MedicareNumber])) && (!focus || has(b.PortalAgent)))
       .filter((b, i, a) => a.findIndex(x => x.Customer === b.Customer && x.PortalAgent === b.PortalAgent) === i)
       .sort((a, b) => (a.PortalAgent + a.Customer).localeCompare(b.PortalAgent + b.Customer));
   }
