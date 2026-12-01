@@ -38,7 +38,8 @@ h2{font-size:15px;margin:0 0 4px;font-weight:600}
 .btn.danger{background:var(--red);border-color:var(--red);color:#fff}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chip{background:var(--grey-soft);border-radius:14px;padding:3px 10px;font-size:12px}
-.chip.ok{background:var(--green-soft);color:var(--green)}
+.chip.ok{background:var(--green-soft);color:var(--green);display:inline-flex;align-items:center;gap:4px}
+.chip .x{background:none;border:0;color:var(--muted);font-size:15px;line-height:1;cursor:pointer;padding:0 2px 0 4px;border-radius:8px}.chip .x:hover{color:var(--red)}
 .summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .num{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;text-align:left;font:inherit;color:inherit}
 .num:hover{border-color:#c5cedb}
@@ -526,8 +527,15 @@ function render() {
   $("crmList").innerHTML = crms.map(c => `<div class="file"><span class="tag2 t-blue">${c}</span><span class="nm" title="${esc(CRM[c].name)}">${esc(CRM[c].name)}</span><span class="muted small">${Object.values(CRM[c].agentTotals || {}).reduce((a, b) => a + b, 0)} customers &middot; ${esc(CRM[c].loaded)}</span><button class="rm" data-c="${c}" title="Remove this ${c} CRM file">Remove</button></div>`).join("");
   $("crmList").querySelectorAll(".rm").forEach(b => b.onclick = async () => { const c = b.dataset.c; if (await modal(`Remove the ${c} CRM file?`, `${CRM[c].name} will be taken off this page, with its ${c} results. Your file on the computer is not touched, and the portal files stay loaded.`, [["Cancel", false], ["Remove", true, "danger"]])) { delete CRM[c]; delete RESULTS[c]; persist(); render(); $("status").textContent = `${c} CRM file removed.`; } });
   // step 2
-  const chips = []; for (const c of CARRIERS) for (const a of knownAgents(c)) chips.push(`<span class="chip ok">&#10003; ${esc(a)} &middot; ${c}</span>`);
+  const chips = []; for (const c of CARRIERS) for (const a of knownAgents(c)) chips.push(`<span class="chip ok">&#10003; ${esc(a)} &middot; ${c}<button class="x" data-c="${c}" data-a="${esc(a)}" title="Remove ${esc(a)}'s ${c} portal file" aria-label="Remove ${esc(a)}'s ${c} portal file">&times;</button></span>`);
   $("agentChips").innerHTML = chips.length ? chips.join("") : '<span class="muted small">No portal exports yet.</span>';
+  $("agentChips").querySelectorAll(".x").forEach(b => b.onclick = async () => {
+    const c = b.dataset.c, a = b.dataset.a;
+    if (!await modal(`Remove ${a}'s ${c} portal file?`, `${a}'s ${c} customers will be taken off this page and the check is redone without them. Your file on the computer is not touched.`, [["Cancel", false], ["Remove", true, "danger"]])) return;
+    BOOK = BOOK.filter(x => !(x.Carrier === c && same(x.PortalAgent, a)));
+    delete RESULTS[c]; if (CRM[c] && CRM[c].grid) { const ag = knownAgents(c); if (ag.length) { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } }
+    persist(); render(); $("status").textContent = `${a}'s ${c} portal file removed.`;
+  });
   // carrier pills
   $("carrierPills").innerHTML = ["All", ...CARRIERS].map(c => `<button class="pill-btn${c === carrierView ? " on" : ""}" data-c="${c}">${c === "All" ? "All carriers" : c}</button>`).join("");
   $("carrierPills").querySelectorAll("button").forEach(b => b.onclick = () => { carrierView = b.dataset.c; render(); });
