@@ -475,8 +475,20 @@ function modal(title, text, buttons, extra) {
     $("modal").classList.add("on");
   });
 }
-async function askAgent(f) {
-  const inp = document.createElement("input"); inp.type = "text"; inp.style.width = "100%"; inp.setAttribute("list", "agl"); inp.placeholder = "Agent of Record";
+// Which agent's portal is a file from? Look its customers up in the CRM and take the Agent of Record most of them have.
+function guessAgent(f, grid) {
+  if (!grid || !f.rows.length) return { agent: "", sure: false };
+  const CT = CARTXT[f.kind], crm = [];
+  for (let r = 1; r < grid.length; r++) if (str(grid[r][6]) === CT && str(grid[r][4])) crm.push({ nn: normName(grid[r][5]).split(" "), aor: str(grid[r][4]) });
+  const like = (a, b) => { const la = a[a.length - 1], lb = b[b.length - 1]; if (la !== lb && !(la.length > 3 && lev(la, lb) <= 1)) return false; return a[0].startsWith(b[0]) || b[0].startsWith(a[0]) || lev(a[0], b[0]) <= 1; };
+  const tally = {}; let of = 0;
+  for (const row of f.rows) { const nm = String(row.Customer).split(" ").filter(Boolean); if (nm.length < 2) continue; of++; const hit = crm.find(c => c.nn.length >= 2 && like(nm, c.nn)); if (hit) tally[hit.aor] = (tally[hit.aor] || 0) + 1; }
+  const best = Object.entries(tally).sort((a, b) => b[1] - a[1])[0]; if (!best) return { agent: "", sure: false };
+  const found = Object.values(tally).reduce((a, b) => a + b, 0);
+  return { agent: best[0], n: best[1], of, sure: best[1] >= 2 && best[1] / found >= 0.6 };
+}
+async function askAgent(f, guess) {
+  const inp = document.createElement("input"); inp.type = "text"; inp.value = guess || ""; inp.style.width = "100%"; inp.setAttribute("list", "agl"); inp.placeholder = "Agent of Record";
   const dl = document.createElement("datalist"); dl.id = "agl"; dl.innerHTML = allAgents().map(a => `<option value="${esc(a)}">`).join("");
   const w = document.createElement("div"); w.append(inp, dl); setTimeout(() => inp.focus(), 50);
   const ok = await modal("Whose portal is this?", `${f.kind} export: ${f.name}\n${f.rows.length} customer(s), e.g. ${f.rows.slice(0, 3).map(r => r.Customer).join(", ")}`, [["Skip this file", false], ["OK", true, "primary"]], w);
@@ -585,7 +597,11 @@ async function importFiles(files, step) {
       if (step === 1) { ignored.push(`${f.name}\n   is a portal export - use step 2 for it.`); continue; }
       const [y, m, d] = f.fileDate.split("-").map(Number); const age = Math.round((new Date(new Date().toDateString()) - new Date(y, m - 1, d)) / 864e5);
       if (age > maxAge || age < 0) { ignored.push(`${f.name}\n   is dated ${longDate(f.fileDate)} (${f.dateFrom}) - ` + (age < 0 ? "that is in the future." : `${age} days old. Only exports from the last ${maxAge} days are used.`)); continue; }
-      if (!f.agent) { const a = await askAgent(f); if (!a) { write(`  ${f.name} - skipped (no agent picked)`); continue; } f.agent = a; }
+      if (!f.agent) {
+        const gs = guessAgent(f, (crm && crm.crmCarriers[f.kind] ? crm.grid : CRM[f.kind] && CRM[f.kind].grid) || null);
+        if (gs.sure) { f.agent = gs.agent; write(`  ${f.name} - agent worked out from the CRM: ${gs.agent} (${gs.n} of ${gs.of} customers)`); }
+        else { const a = await askAgent(f, gs.agent); if (!a) { write(`  ${f.name} - skipped (no agent picked)`); continue; } f.agent = a; }
+      }
       write(`  ${f.name} - ${f.kind}${f.report ? " " + f.report + " report" : " export"} from ${f.agent}'s portal`); exports.push(f);
     }
     const ag = {}; for (const x of exports.filter(x => x.kind === "Aetna")) (ag[x.agent.toLowerCase()] ||= { name: x.agent, reps: new Set() }).reps.add(x.report);
