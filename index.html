@@ -127,7 +127,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 3.6 &middot; Nov 30, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 3.7 &middot; Nov 30, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -233,12 +233,12 @@ async function readInput(file) {
   const f = { name: file.name, kind: "", agent: "", id: "", report: "", rows: [], crmCarriers: {}, crmAgents: {}, grid: null,
     fileDate: isoOf(new Date(file.lastModified)), dateFrom: "the file's saved date", exportDate: (() => { const d = new Date(file.lastModified); return `${isoOf(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; })() };
   const ext = file.name.toLowerCase().split(".").pop();
-  let g;
+  let g, sheets = [];
   if (ext === "csv") { const wb = XLSX.read(await file.text(), { type: "string", raw: true }); g = sheetGrid(wb.Sheets[wb.SheetNames[0]]); }
-  else { const wb = XLSX.read(await file.arrayBuffer(), { type: "array", cellNF: true, cellDates: false }); g = sheetGrid(wb.Sheets[wb.SheetNames[0]]); }
+  else { const wb = XLSX.read(await file.arrayBuffer(), { type: "array", cellNF: true, cellDates: false }); sheets = wb.SheetNames; g = sheetGrid(wb.Sheets[wb.SheetNames[0]]); }
   if (!g.length) return f;
   if (str(g[0][0]) === "CRM Policy Number") {
-    f.kind = "CRM"; f.grid = g;
+    f.kind = "CRM"; f.grid = g; f.isResult = sheets.includes("_export");
     for (let r = 1; r < g.length; r++) { const cv = str(g[r][6]); for (const c of CARRIERS) if (cv === CARTXT[c]) { f.crmCarriers[c] = (f.crmCarriers[c] || 0) + 1; const a = str(g[r][4]) || "(no Agent of Record)"; (f.crmAgents[c] ||= {})[a] = (f.crmAgents[c][a] || 0) + 1; } }
     return f;
   }
@@ -410,7 +410,7 @@ function compare(carrier, agents) {
   model.view = mine.map(o => {
     const f = o.F, b = f ? best(f.hits, o) : null, ps = b ? (b.Status || b.PortalStatus) : "";
     const real = b ? agentOf(o, b) : "", result = !f ? "Not found" : !same(o.Aor, real) ? "Wrong Agent of Record" : "Matched";
-    return { Customer: o.Name, Policy: o.Pol, Agent: o.Aor, Seller: o.Sell, Portal: real, Edited: !!OVR[ovKey(carrier, o.Pol)], Crm: o.K, Status: ps, Result: result, Effective: o.Eff, PortalEff: b ? b.EffectiveDate : "" };
+    return { Customer: o.Name, Policy: o.Pol, Agent: o.Aor, Seller: o.Sell, Portal: real, PortalFile: b ? b.PortalAgent : "", Edited: !!OVR[ovKey(carrier, o.Pol)], Crm: o.K, Status: ps, Result: result, Effective: o.Eff, PortalEff: b ? b.EffectiveDate : "" };
   });
   // portal customers (same dates as this CRM file) who are not in it
   model.notInCrm = onlyPortal.map(b => ({ Customer: b.Customer, Agent: b.PortalAgent, Status: b.Status || b.PortalStatus, Signed: b.SignedDate, Effective: b.EffectiveDate }));
@@ -606,10 +606,17 @@ async function editAor(d) {
   const key = ovKey(d.c, d.p), inp = document.createElement("input"); inp.type = "text"; inp.style.width = "100%"; inp.value = OVR[key] || d.a; inp.setAttribute("list", "agl2");
   const dl = document.createElement("datalist"); dl.id = "agl2"; dl.innerHTML = [...new Set([...allAgents(), ...knownAgents(d.c)])].sort().map(a => `<option value="${esc(a)}">`).join("");
   const w = document.createElement("div"); w.append(inp, dl); setTimeout(() => { inp.focus(); inp.select(); }, 50);
-  const ok = await modal("Correct Agent of Record", `${d.n} (${d.c}, ${d.p})\nType the right agent. The result file will use this agent, and the payment columns (in the result file and the CSV) follow that agent's rule.` + (OVR[key] ? "\nLeave it empty to go back to the agent from the portal file." : ""), [["Cancel", false], ["Save", true, "primary"]], w);
+  // whose portal file the customer is really in
+  const vr = viewRows().find(r => r.Carrier === d.c && r.Policy === d.p) || (RESULTS[d.c] && (RESULTS[d.c].view || []).find(r => r.Policy === d.p));
+  const pf = vr ? vr.PortalFile : "", crmAor = vr ? vr.Agent : "";
+  const ok = await modal("Correct Agent of Record", `${d.n} (${d.c}, ${d.p})\n` + (pf ? `Found in ${pf}'s portal file.\n` : "") + (crmAor ? `The CRM says ${crmAor}.\n` : "") + `\nThe agent you save here goes into the result file (column E) and decides the payment columns. Only change it if the portal file is wrong.`,
+    [["Cancel", false], ...(pf && OVR[key] ? [[`Use ${pf} (portal file)`, "reset"]] : []), ["Save", true, "primary"]], w);
   if (!ok) return;
-  const v = inp.value.trim(); if (v) OVR[key] = v; else delete OVR[key];
-  recheck(d.c); persist(); render(); $("status").textContent = v ? `${d.n}: Agent of Record set to ${v}. Result file and payment updated.` : `${d.n}: back to the agent from the portal file.`;
+  let v = ok === "reset" ? "" : inp.value.trim();
+  if (v && pf && same(v, pf)) v = "";   // same as the portal file - nothing to override
+  if (v && pf && !same(v, pf) && !await modal("Are you sure?", `${d.n} is in ${pf}'s portal file, so the portal says ${pf} is the Agent of Record.\n\nSave ${v} as the correct agent anyway? The result file will say ${v}.`, [["No, keep " + pf, false], ["Yes, use " + v, true, "danger"]])) return;
+  if (v) OVR[key] = v; else delete OVR[key];
+  recheck(d.c); persist(); render(); $("status").textContent = v ? `${d.n}: Agent of Record set to ${v}. Result file and payment updated.` : `${d.n}: back to the agent from the portal file (${pf || "portal"}).`;
 }
 
 // ---------- import ----------
@@ -624,7 +631,7 @@ async function importFiles(files, step) {
     for (const f of inputs) {
       if (f.kind.startsWith("ERR:")) { ignored.push(`${f.name}\n   couldn't be read (${f.kind.slice(4)}).`); continue; }
       if (!f.kind) { ignored.push(`${f.name}\n   is not a CRM file or a Humana / UHC / Aetna portal export.`); continue; }
-      if (f.kind === "CRM") { if (step === 2) { ignored.push(`${f.name}\n   is a CRM file - use step 1 for it.`); continue; } if (crm) continue; crm = f; write(`  ${f.name} - CRM file (${Object.entries(f.crmCarriers).map(([k, v]) => k + " " + v).join(", ")})`); continue; }
+      if (f.kind === "CRM") { if (step === 2) { ignored.push(`${f.name}\n   is a CRM file - use step 1 for it.`); continue; } if (crm) continue; crm = f; if (f.isResult && !await modal("This is a result file, not the CRM export", `${f.name} was made by this page. Its Agent of Record and status columns already have the page's changes and your edits in them, so checking it again can give confusing results.\n\nFor a normal check, use the CRM MAPD Review export instead.`, [["Don't use it", false], ["Use it anyway", true]])) { crm = null; write(`  ${f.name} - not used (result file)`); continue; } write(`  ${f.name} - CRM file (${Object.entries(f.crmCarriers).map(([k, v]) => k + " " + v).join(", ")})`); continue; }
       if (step === 1) { ignored.push(`${f.name}\n   is a portal export - use step 2 for it.`); continue; }
       const [y, m, d] = f.fileDate.split("-").map(Number); const age = Math.round((new Date(new Date().toDateString()) - new Date(y, m - 1, d)) / 864e5);
       if (age > maxAge || age < 0) { ignored.push(`${f.name}\n   is dated ${longDate(f.fileDate)} (${f.dateFrom}) - ` + (age < 0 ? "that is in the future." : `${age} days old. Only exports from the last ${maxAge} days are used.`)); continue; }
@@ -695,7 +702,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = knownAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "3.6";
+const APP_VERSION = "3.7";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
