@@ -34,6 +34,8 @@ h2{font-size:15px;margin:0 0 4px;font-weight:600}
 .loaded{margin-top:12px;display:flex;flex-direction:column;gap:6px}
 .file{display:flex;align-items:center;gap:10px;background:var(--grey-soft);border-radius:8px;padding:8px 10px;font-size:13px}
 .file .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.rm{background:none;border:1px solid transparent;color:var(--red);font:inherit;font-size:12px;font-weight:600;border-radius:6px;padding:3px 8px;cursor:pointer}.rm:hover{background:var(--red-soft);border-color:#f5c2bd}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chip{background:var(--grey-soft);border-radius:14px;padding:3px 10px;font-size:12px}
 .chip.ok{background:var(--green-soft);color:var(--green)}
@@ -509,7 +511,8 @@ function agentRows() {
 function render() {
   // step 1
   const crms = CARRIERS.filter(c => CRM[c]);
-  $("crmList").innerHTML = crms.map(c => `<div class="file"><span class="tag2 t-blue">${c}</span><span class="nm" title="${esc(CRM[c].name)}">${esc(CRM[c].name)}</span><span class="muted small">${Object.values(CRM[c].agentTotals || {}).reduce((a, b) => a + b, 0)} customers &middot; ${esc(CRM[c].loaded)}</span></div>`).join("");
+  $("crmList").innerHTML = crms.map(c => `<div class="file"><span class="tag2 t-blue">${c}</span><span class="nm" title="${esc(CRM[c].name)}">${esc(CRM[c].name)}</span><span class="muted small">${Object.values(CRM[c].agentTotals || {}).reduce((a, b) => a + b, 0)} customers &middot; ${esc(CRM[c].loaded)}</span><button class="rm" data-c="${c}" title="Remove this ${c} CRM file">Remove</button></div>`).join("");
+  $("crmList").querySelectorAll(".rm").forEach(b => b.onclick = async () => { const c = b.dataset.c; if (await modal(`Remove the ${c} CRM file?`, `${CRM[c].name} will be taken off this page, with its ${c} results. Your file on the computer is not touched, and the portal files stay loaded.`, [["Cancel", false], ["Remove", true, "danger"]])) { delete CRM[c]; delete RESULTS[c]; persist(); render(); $("status").textContent = `${c} CRM file removed.`; } });
   // step 2
   const chips = []; for (const c of CARRIERS) for (const a of knownAgents(c)) chips.push(`<span class="chip ok">&#10003; ${esc(a)} &middot; ${c}</span>`);
   $("agentChips").innerHTML = chips.length ? chips.join("") : '<span class="muted small">No portal exports yet.</span>';
