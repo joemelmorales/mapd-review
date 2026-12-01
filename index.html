@@ -128,7 +128,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 4.0 &middot; Dec 1, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 4.1 &middot; Dec 1, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -545,7 +545,7 @@ function agentRows() {
     const cf = CRM[c]; if (!cf || !shows(c)) continue; const v = (RESULTS[c] && RESULTS[c].view) || []; const known = new Set(knownAgents(c).map(a => a.toLowerCase()));
     for (const [a, n] of Object.entries(cf.agentTotals || {}).sort((x, y) => x[0].localeCompare(y[0]))) {
       const rows = v.filter(r => same(r.Agent, a)), g = k => rows.filter(r => String(r.Status).toLowerCase().startsWith(k)).length;
-      out.push({ Carrier: c, Agent: a, InCrm: n, Approved: g("approved"), Pending: g("pending") + g("action"), Closed: g("withdrawn") + g("denied"), NotFound: rows.filter(r => r.Result === "Not found").length, Wrong: rows.filter(r => r.Result === "Wrong Agent of Record").length, Export: known.has(a.toLowerCase()) });
+      out.push({ Carrier: c, Agent: a, InCrm: n, Approved: g("approved"), Pending: g("pending") + g("action"), Closed: g("withdrawn") + g("denied"), NotFound: rows.filter(r => r.Result === "Not found").length, Wrong: rows.filter(r => r.Result === "Wrong Agent of Record").length, Export: known.has(a.toLowerCase()), Moved: ((cf.noPortal || []).some(x => same(x, a))) });
     }
   }
   return out;
@@ -564,7 +564,7 @@ function render() {
     const c = b.dataset.c, a = b.dataset.a;
     if (!await modal(`Remove ${a}'s ${c} portal file?`, `${a}'s ${c} customers will be taken off this page and the check is redone without them. Your file on the computer is not touched.`, [["Cancel", false], ["Remove", true, "danger"]])) return;
     BOOK = BOOK.filter(x => !(x.Carrier === c && same(x.PortalAgent, a)));
-    delete RESULTS[c]; if (CRM[c] && CRM[c].grid) { const ag = knownAgents(c); if (ag.length) { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } }
+    delete RESULTS[c]; if (CRM[c] && CRM[c].grid) { const ag = checkAgents(c); if (ag.length) { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } }
     persist(); render(); $("status").textContent = `${a}'s ${c} portal file removed.`;
   });
   // carrier pills
@@ -605,8 +605,10 @@ function renderPanel() {
     $("addNic").onclick = () => editNic(null);
   } else if (tab === "notonportal") {
     const rows = filterRows(viewRows().filter(r => r.Result === "Not found"), ["Customer", "Agent", "Policy"]);
-    p.innerHTML = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "Agent of Record", "Effective date", "Carrier Portal Status"], rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${agentPick(r.Carrier, r.Portal || r.Agent, `data-kind="crm" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}" data-base="${esc(r.Agent)}"`)}${same(r.Portal || r.Agent, r.Agent) ? "" : ` <span class="muted small">CRM says ${esc(r.Agent)}</span>`}${knownAgents(r.Carrier).some(a => same(a, r.Agent)) ? "" : ' <span class="tag2 t-grey">portal file not imported yet</span>'}</td><td>${fmtDate(r.Effective)}</td><td><button class="btn set-status" style="padding:4px 10px;font-size:12px" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}">Enter status</button></td></tr>`),
-      "In the CRM file, but not in the portal file. If you find the customer yourself (for example on the carrier's website), click Enter status - it goes into the result file and the CSV, and the customer moves to Matched.");  } else if (tab === "wrong") {
+    p.innerHTML = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "Agent of Record", "Effective date", "Carrier Portal Status"], rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${agentPick(r.Carrier, r.Portal || r.Agent, `data-kind="crm" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}" data-base="${esc(r.Agent)}"`)}${same(r.Portal || r.Agent, r.Agent) ? "" : ` <span class="muted small">CRM says ${esc(r.Agent)}</span>`}${knownAgents(r.Carrier).some(a => same(a, r.Agent)) ? "" : ' <span class="tag2 t-grey">no portal file</span>'}</td><td>${fmtDate(r.Effective)}</td><td><button class="btn set-status" style="padding:4px 10px;font-size:12px" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}">Enter status</button></td></tr>`),
+      "In the CRM file, but not in the portal file. If you find the customer yourself (for example on the carrier's website), click Enter status - it goes into the result file and the CSV, and the customer moves to Matched.");
+    const waiting = agentRows().filter(r => !r.Export && !r.Moved);
+    if (waiting.length) p.insertAdjacentHTML("afterbegin", `<div class="explain" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span>Agents with no portal file yet - click one to list their CRM customers here:</span>${waiting.map(r => `<button class="pill-btn move-np" data-c="${r.Carrier}" data-a="${esc(r.Agent)}">+ ${esc(r.Agent)}${car ? " &middot; " + r.Carrier : ""} (${r.InCrm})</button>`).join("")}</div>`);  } else if (tab === "wrong") {
     const now = filterRows(viewRows().filter(r => r.Result === "Wrong Agent of Record"), ["Customer", "Agent", "Portal", "Policy"]);
     const nowHtml = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "CRM says", "Correct agent", "Effective date", "Carrier Portal Status"], now.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${esc(r.Agent)}</td><td><span class="hl-red">${esc(r.Portal)}</span>${r.Edited ? ' <span class="tag2 t-grey">set by you</span>' : ""} <button class="link edit-aor" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}" data-a="${esc(r.Portal)}">Edit</button></td><td>${fmtDate(r.Effective)}</td><td>${statusTag(r.Status)}</td></tr>`), "In today's files: the CRM names one agent, but the customer is in another agent's portal file.");
     const rows = filterRows(wrongAor().sort((a, b) => (a.State === "Open" ? 0 : 1) - (b.State === "Open" ? 0 : 1) || b.Found.localeCompare(a.Found)), ["Customer", "CrmAgent", "PortalAgent", "Policy", "SellingAgent"]);
@@ -614,11 +616,12 @@ function renderPanel() {
       "Kept day to day. An entry turns Fixed once a CRM file has the right agent.");
   } else {
     const rows = filterRows(agentRows(), ["Agent", "Carrier"]);
-    p.innerHTML = table([...(car ? ["Carrier"] : []), "Agent of Record", "Customers in CRM", "Approved", "Pending", "Withdrawn / denied", "Not found", "Wrong agent", "Portal export"], rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Agent)}</b></td><td>${r.InCrm}</td><td>${r.Approved || ""}</td><td>${r.Pending || ""}</td><td>${r.Closed || ""}</td><td>${r.NotFound ? `<span class="tag2 t-red">${r.NotFound}</span>` : ""}</td><td>${r.Wrong ? `<span class="tag2 t-violet">${r.Wrong}</span>` : ""}</td><td>${r.Export ? '<span class="tag2 t-green">Imported</span>' : '<span class="tag2 t-grey">Not yet</span>'}</td></tr>`),
-      "Every Agent of Record in the CRM file, and how their customers stand. 'Not yet' = their portal export hasn't been imported.");
+    p.innerHTML = table([...(car ? ["Carrier"] : []), "Agent of Record", "Customers in CRM", "Approved", "Pending", "Withdrawn / denied", "Not found", "Wrong agent", "Portal export"], rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Agent)}</b></td><td>${r.InCrm}</td><td>${r.Approved || ""}</td><td>${r.Pending || ""}</td><td>${r.Closed || ""}</td><td>${r.NotFound ? `<span class="tag2 t-red">${r.NotFound}</span>` : ""}</td><td>${r.Wrong ? `<span class="tag2 t-violet">${r.Wrong}</span>` : ""}</td><td>${r.Export ? '<span class="tag2 t-green">Imported</span>' : r.Moved ? `<span class="tag2 t-red">Not on portal</span> <button class="link move-np" data-c="${r.Carrier}" data-a="${esc(r.Agent)}" data-undo="1">Undo</button>` : `<span class="tag2 t-grey">Not yet</span> <button class="link move-np" data-c="${r.Carrier}" data-a="${esc(r.Agent)}">Move to Not found on portal</button>`}</td></tr>`),
+      "Every Agent of Record in the CRM file, and how their customers stand. 'Not yet' = no portal file imported. If an agent has no portal file to import, click Move to Not found on portal to list their customers there.");
   }
   p.querySelectorAll(".edit-aor").forEach(b => b.onclick = () => editAor(b.dataset));
   p.querySelectorAll(".agent-pick").forEach(s => s.onchange = () => pickAgent(s));
+  p.querySelectorAll(".move-np").forEach(b => b.onclick = () => { const { c, a, undo } = b.dataset, cf = CRM[c]; cf.noPortal = (cf.noPortal || []).filter(x => !same(x, a)); if (!undo) cf.noPortal.push(a); recheck(c); persist(); render(); $("status").textContent = undo ? `${a}: taken off Not found on portal.` : `${a}'s ${c} customers moved to Not found on portal.`; });
   p.querySelectorAll(".set-status").forEach(b => b.onclick = () => setStatus(b.dataset));
   p.querySelectorAll(".edit-nic").forEach(b => b.onclick = () => editNic(b.dataset));
   p.querySelectorAll(".del-nic").forEach(b => b.onclick = async () => { const a = ADDED[+b.dataset.ai]; if (await modal("Remove this line?", `${a.Customer} (${a.Carrier}) will be taken off the list.`, [["Cancel", false], ["Remove", true, "danger"]])) { ADDED.splice(+b.dataset.ai, 1); persist(); render(); } });
@@ -627,7 +630,9 @@ function renderPanel() {
 }
 
 // ---------- change the correct Agent of Record by hand ----------
-function recheck(c) { delete RESULTS[c]; if (CRM[c] && CRM[c].grid) { const ag = knownAgents(c); if (ag.length) { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } } }
+// agents to check: those with a portal file, plus those the user moved to "not on portal" (no portal file to import)
+const checkAgents = c => [...new Set([...knownAgents(c), ...((CRM[c] && CRM[c].noPortal) || [])])];
+function recheck(c) { delete RESULTS[c]; if (CRM[c] && CRM[c].grid) { const ag = checkAgents(c); if (ag.length) { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } } }
 async function editAor(d) {
   const key = ovKey(d.c, d.p), inp = document.createElement("input"); inp.type = "text"; inp.style.width = "100%"; inp.value = OVR[key] || d.a; inp.setAttribute("list", "agl2");
   const dl = document.createElement("datalist"); dl.id = "agl2"; dl.innerHTML = [...new Set([...allAgents(), ...knownAgents(d.c)])].sort().map(a => `<option value="${esc(a)}">`).join("");
@@ -738,7 +743,7 @@ async function importFiles(files, step) {
     if (exports.length) { importExports(exports).forEach(write); }
     // check every carrier that has a CRM file and was touched now, against every agent whose export is in the list
     const plan = CARRIERS.filter(c => CRM[c] && ((crm && c in crm.crmCarriers) || exports.some(x => x.kind === c)));
-    for (const c of plan) { const agents = knownAgents(c); if (!agents.length) continue; const { log, model } = compare(c, agents); log.forEach(write); if (model) { RESULTS[c] = model; Object.assign(CRM[c].stats, LAST_STATS); } }
+    for (const c of plan) { const agents = checkAgents(c); if (!agents.length) continue; const { log, model } = compare(c, agents); log.forEach(write); if (model) { RESULTS[c] = model; Object.assign(CRM[c].stats, LAST_STATS); } }
     const notCrm = [...new Set(exports.filter(x => !CRM[x.kind]).map(x => x.kind))];
     persist(); render();
     const msg = [];
@@ -784,9 +789,9 @@ $("openSettings").onclick = async () => {
 function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, portal exports, missing lists, Agent of Record log and settings this page remembers? Your files on the computer are not touched.")) return false; try { Object.keys(localStorage).filter(k => k.startsWith("smr_")).forEach(k => localStorage.removeItem(k)); } catch { } return true; }
 
 // on opening: rebuild the results from what this browser remembers
-function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = knownAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
+function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "4.0";
+const APP_VERSION = "4.1";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
