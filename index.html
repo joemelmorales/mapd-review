@@ -134,7 +134,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 4.8 &middot; Dec 2, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 4.9 &middot; Dec 2, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -414,7 +414,9 @@ function compare(carrier, agents) {
     const xr = r + 1, q = byRow.get(xr);
     model.rows.push(Array.from({ length: width }, (_, c) => q && c < 20 ? q.Vals[c] : (g[r][c] ?? null)));
     if (r === 0) continue;
-    if (q && q.AorFix && (q.Found || q.Manual) && !FIXD[ovKey(carrier, q.O.Pol)]) model.fill[xr] = "FFC0CB"; else if (q && q.AorFix && FIXD[ovKey(carrier, q.O.Pol)]) model.fill[xr] = "FFFF00"; else if (q && q.Manual) model.fill[xr] = "DDEBF7"; else if (foundRows.has(xr)) model.fill[xr] = "FFFF00"; else if (q && !q.Found) model.fill[xr] = "FFE2C4";
+    // red = wrong Agent of Record not fixed yet; yellow = this carrier's rows whose Carrier Portal Status is still blank; filled rows stay white
+    const cur = model.rows[r];
+    if (q && q.AorFix && (q.Found || q.Manual) && !FIXD[ovKey(carrier, q.O.Pol)]) model.fill[xr] = "FFC0CB"; else if (str(cur[6]) === CT && !str(cur[10])) model.fill[xr] = "FFFF00";
     if (!q) continue; const o = q.O;
     if (q.Found) { if (str(q.Vals[10]) !== o.K) model.comments.push([xr, 11, (o.K ? `CRM said '${o.K}'. ` : "") + `${q.Found}'s portal: ${q.PStatus}`]); }
     else model.comments.push([xr, 11, q.Notes.join("\n")]);
@@ -422,7 +424,7 @@ function compare(carrier, agents) {
     for (const nt of q.Notes.filter(x => x.includes("payment rule") || x.startsWith("Payment '"))) model.comments.push([xr, 13, nt]);
     for (const nt of q.Notes.filter(x => x.startsWith("Also in:"))) model.comments.push([xr, 6, nt]);
   }
-  model.comments.push([1, 1, `Copy of ${cf.name} (the CRM file itself was not changed). Yellow = found on the portal, filled in. Pink = found in a DIFFERENT agent's portal (column E shows that agent). Orange = missing from the portal. 'Export CSV' takes the changed rows, 4 columns.`]);
+  model.comments.push([1, 1, `Copy of ${cf.name} (the CRM file itself was not changed). Yellow = Carrier Portal Status still blank (not filled yet). Red = found in a DIFFERENT agent's portal (column E shows that agent) and not marked Fixed yet. White = already filled. Details are in the cell notes. 'Export CSV' takes the changed rows, 4 columns.`]);
   // one line per CRM customer for the on-screen results
   model.view = mine.map(o => {
     const f = o.F, b = f ? best(f.hits, o) : null, ps = b ? (b.Status || b.PortalStatus) : (MAN[ovKey(carrier, o.Pol)] || {}).Status || "";
@@ -812,7 +814,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "4.8";
+const APP_VERSION = "4.9";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
