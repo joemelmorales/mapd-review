@@ -134,7 +134,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 4.7 &middot; Dec 2, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 4.8 &middot; Dec 2, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -156,6 +156,7 @@ let S = load("settings", null) || { maxAge: 3, work: "All carriers", rules: DEFA
 for (const c of CARRIERS) if (!S.rules[c]) S.rules[c] = DEFAULT_RULES[c];
 let BOOK = load("book", []), CRM = load("crm", {}), AIDS = load("agentids", []), AOR = load("aor", []), MISS = load("missing", []), SEEN = load("seen", {}), OVR = load("aorfix", {}), MAN = load("manual", {}), NIC = load("nicedit", {}), ADDED = load("nicadd", []), FIXD = load("aordone", {});
 const ovKey = (c, pol) => c + "|" + pol;
+const fmtD = d => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ""); return m ? `${m[2]}/${m[3]}/${m[1]}` : (d || ""); };
 const persist = () => { if (typeof beforeSave === "function") beforeSave(); save("aordone", FIXD); save("manual", MAN); save("nicedit", NIC); save("nicadd", ADDED); save("aorfix", OVR); save("seen", SEEN); save("settings", S); save("book", BOOK); save("crm", CRM); save("agentids", AIDS); save("aor", AOR); save("missing", MISS); };
 
 // ======================= helpers =======================
@@ -413,11 +414,11 @@ function compare(carrier, agents) {
     const xr = r + 1, q = byRow.get(xr);
     model.rows.push(Array.from({ length: width }, (_, c) => q && c < 20 ? q.Vals[c] : (g[r][c] ?? null)));
     if (r === 0) continue;
-    if (q && q.AorFix && (q.Found || q.Manual)) model.fill[xr] = "FFC0CB"; else if (q && q.Manual) model.fill[xr] = "DDEBF7"; else if (foundRows.has(xr)) model.fill[xr] = "FFFF00"; else if (q && !q.Found) model.fill[xr] = "FFE2C4";
+    if (q && q.AorFix && (q.Found || q.Manual) && !FIXD[ovKey(carrier, q.O.Pol)]) model.fill[xr] = "FFC0CB"; else if (q && q.AorFix && FIXD[ovKey(carrier, q.O.Pol)]) model.fill[xr] = "FFFF00"; else if (q && q.Manual) model.fill[xr] = "DDEBF7"; else if (foundRows.has(xr)) model.fill[xr] = "FFFF00"; else if (q && !q.Found) model.fill[xr] = "FFE2C4";
     if (!q) continue; const o = q.O;
     if (q.Found) { if (str(q.Vals[10]) !== o.K) model.comments.push([xr, 11, (o.K ? `CRM said '${o.K}'. ` : "") + `${q.Found}'s portal: ${q.PStatus}`]); }
     else model.comments.push([xr, 11, q.Notes.join("\n")]);
-    if (q.AorFix) model.comments.push([xr, 5, q.Found && !OVR[ovKey(carrier, o.Pol)] ? `CRM had '${o.Aor}' - the customer is in ${q.Found}'s portal` : `CRM had '${o.Aor}' - Agent of Record picked by hand on the page`]);
+    if (q.AorFix) model.comments.push([xr, 5, FIXD[ovKey(carrier, o.Pol)] ? `CRM had '${o.Aor}' - marked Fixed on the page ${fmtD(FIXD[ovKey(carrier, o.Pol)])}` : q.Found && !OVR[ovKey(carrier, o.Pol)] ? `CRM had '${o.Aor}' - the customer is in ${q.Found}'s portal` : `CRM had '${o.Aor}' - Agent of Record picked by hand on the page`]);
     for (const nt of q.Notes.filter(x => x.includes("payment rule") || x.startsWith("Payment '"))) model.comments.push([xr, 13, nt]);
     for (const nt of q.Notes.filter(x => x.startsWith("Also in:"))) model.comments.push([xr, 6, nt]);
   }
@@ -611,7 +612,7 @@ function renderPanel() {
   if (tab === "customers") {
     const rows = filterRows(viewRows().filter(r => r.Result !== "Not found"), ["Customer", "Agent", "Policy", "Portal", "Status"]).sort((a, b) => (a.Carrier + a.Agent + a.Customer).localeCompare(b.Carrier + b.Agent + b.Customer));
     p.innerHTML = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "Agent of Record (result file)", "Date sold", "Effective date", "Carrier Portal Status"],
-      rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${r.Result === "Wrong Agent of Record" ? `<span class="hl-red">${esc(r.Portal)}</span> <span class="muted small">CRM says ${esc(r.Agent)}</span>` : esc(r.Portal || r.Agent)}${r.Edited ? ' <span class="tag2 t-grey">set by you</span>' : ""} <button class="link edit-aor" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}" data-a="${esc(r.Portal || r.Agent)}">Edit</button></td><td>${fmtDate(r.Sold)}</td><td>${fmtDate(r.Effective)}</td><td>${statusTag(r.Status)}${r.Manual ? ` <span class="tag2 t-blue">entered by you</span> <button class="link set-status" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}">Change</button>` : ""}</td></tr>`),
+      rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${r.Result === "Wrong Agent of Record" && !FIXD[ovKey(r.Carrier, r.Policy)] ? `<span class="hl-red">${esc(r.Portal)}</span> <span class="muted small">CRM says ${esc(r.Agent)}</span>` : esc(r.Portal || r.Agent)}${r.Result === "Wrong Agent of Record" && FIXD[ovKey(r.Carrier, r.Policy)] ? ' <span class="tag2 t-green">fixed</span>' : ""}${r.Edited ? ' <span class="tag2 t-grey">set by you</span>' : ""} <button class="link edit-aor" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}" data-a="${esc(r.Portal || r.Agent)}">Edit</button></td><td>${fmtDate(r.Sold)}</td><td>${fmtDate(r.Effective)}</td><td>${statusTag(r.Status)}${r.Manual ? ` <span class="tag2 t-blue">entered by you</span> <button class="link set-status" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}">Change</button>` : ""}</td></tr>`),
       Object.keys(RESULTS).length ? "Found in both the CRM file and the portal file (or the status was entered by you). The status shown goes into the result file and the CSV." : "Now step 2: import the agents' portal files.");
   } else if (tab === "notincrm") {
     const rows = filterRows(notInCrmRows(), ["Customer", "Agent", "Status", "Note"]);
@@ -637,7 +638,7 @@ function renderPanel() {
   }
   p.querySelectorAll(".edit-aor").forEach(b => b.onclick = () => editAor(b.dataset));
   p.querySelectorAll(".agent-pick").forEach(s => s.onchange = () => pickAgent(s));
-  p.querySelectorAll(".fix-aor").forEach(b => b.onclick = () => { const { c, p: pol, n } = b.dataset, today = todayIso(); FIXD[ovKey(c, pol)] = today; for (const e of AOR) if (e.Carrier === c && e.Policy === pol && e.State === "Open") { e.State = "Fixed"; e.FixedOn = today; } persist(); render(); $("status").textContent = `${n}: marked Fixed (Ctrl+Z to undo).`; });
+  p.querySelectorAll(".fix-aor").forEach(b => b.onclick = () => { const { c, p: pol, n } = b.dataset, today = todayIso(); FIXD[ovKey(c, pol)] = today; for (const e of AOR) if (e.Carrier === c && e.Policy === pol && e.State === "Open") { e.State = "Fixed"; e.FixedOn = today; } recheck(c); persist(); render(); $("status").textContent = `${n}: marked Fixed (Ctrl+Z to undo).`; });
   if ($("foundSel")) $("foundSel").onchange = () => { foundView = $("foundSel").value; renderPanel(); };
   p.querySelectorAll(".del-aor").forEach(b => b.onclick = async () => { const e = AOR[+b.dataset.i]; if (!e) return; const still = viewRows().some(r => r.Carrier === e.Carrier && r.Policy === e.Policy && r.Result === "Wrong Agent of Record");
     if (await modal("Remove from the history?", `${e.Customer} (${e.Carrier}, ${e.Policy}) - CRM said ${e.CrmAgent}, correct agent ${e.PortalAgent}.` + (still ? "\n\nThis customer is still wrong in today's files, so it will come back the next time the page checks them." : ""), [["Cancel", false], ["Remove", true, "danger"]])) { AOR.splice(+b.dataset.i, 1); persist(); render(); $("status").textContent = `${e.Customer} removed from the Agent of Record history.`; } });
@@ -811,7 +812,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "4.7";
+const APP_VERSION = "4.8";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
