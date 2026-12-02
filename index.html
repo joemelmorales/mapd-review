@@ -133,7 +133,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 4.3 &middot; Dec 2, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 4.4 &middot; Dec 2, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -531,7 +531,7 @@ function tick() { const n = new Date(); $("today").textContent = `${DAYS[n.getDa
 
 const fmtDate = d => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ""); return m ? `${m[2]}/${m[3]}/${m[1]}` : esc(d || ""); };
 // ---------- data for the screen ----------
-let dateView = "All";
+let dateView = "All", foundView = "All";
 const onDate = d => dateView === "All" || d === dateView;
 function viewRows() { const out = []; for (const c of CARRIERS) { const m = RESULTS[c]; if (m && m.view && shows(c)) for (const v of m.view) if (onDate(v.Sold)) out.push({ ...v, Carrier: c }); } return out; }
 // every date in the loaded CRM files (Date Sold) and in the Not found in CRM list (signed), newest first
@@ -625,8 +625,9 @@ function renderPanel() {
     if (waiting.length) p.insertAdjacentHTML("afterbegin", `<div class="explain" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span>Agents with no portal file yet - click one to list their CRM customers here:</span>${waiting.map(r => `<button class="pill-btn move-np" data-c="${r.Carrier}" data-a="${esc(r.Agent)}">+ ${esc(r.Agent)}${car ? " &middot; " + r.Carrier : ""} (${r.InCrm})</button>`).join("")}</div>`);  } else if (tab === "wrong") {
     const now = filterRows(viewRows().filter(r => r.Result === "Wrong Agent of Record"), ["Customer", "Agent", "Portal", "Policy"]);
     const nowHtml = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "CRM says", "Correct agent", "Effective date", "Carrier Portal Status"], now.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${esc(r.Agent)}</td><td><span class="hl-red">${esc(r.Portal)}</span>${r.Edited ? ' <span class="tag2 t-grey">set by you</span>' : ""} <button class="link edit-aor" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}" data-a="${esc(r.Portal)}">Edit</button></td><td>${fmtDate(r.Effective)}</td><td>${statusTag(r.Status)}</td></tr>`), "In today's files: the CRM names one agent, but the customer is in another agent's portal file.");
-    const rows = filterRows(wrongAor().sort((a, b) => (a.State === "Open" ? 0 : 1) - (b.State === "Open" ? 0 : 1) || b.Found.localeCompare(a.Found)), ["Customer", "CrmAgent", "PortalAgent", "Policy", "SellingAgent"]);
-    p.innerHTML = nowHtml + '<div class="explain" style="border-top:1px solid var(--line);font-weight:600;color:var(--ink)">History - every wrong Agent of Record found so far</div>' + table(["", ...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "CRM says", "Correct agent", "Selling agent", "Found", "Fixed", ""], rows.map(e => `<tr><td>${e.State === "Open" ? '<span class="tag2 t-violet">Open</span>' : '<span class="tag2 t-green">Fixed</span>'}</td>${car ? `<td>${e.Carrier}</td>` : ""}<td><b>${esc(e.Customer)}</b></td><td>${esc(e.Policy)}</td><td>${esc(e.CrmAgent)}</td><td><span class="hl-red">${esc(e.PortalAgent)}</span>${OVR[ovKey(e.Carrier, e.Policy)] ? ' <span class="tag2 t-grey">set by you</span>' : ""} <button class="link edit-aor" data-c="${e.Carrier}" data-p="${esc(e.Policy)}" data-n="${esc(e.Customer)}" data-a="${esc(e.PortalAgent)}">Edit</button></td><td>${esc(e.SellingAgent)}</td><td>${e.Found}</td><td>${e.FixedOn || ""}</td><td><button class="link del-aor" data-i="${AOR.indexOf(e)}" style="color:var(--red)">Remove</button></td></tr>`),
+    const allFound = [...new Set(wrongAor().map(e => e.Found).filter(Boolean))].sort().reverse(); if (foundView !== "All" && !allFound.includes(foundView)) foundView = "All";
+    const rows = filterRows(wrongAor().filter(e => foundView === "All" || e.Found === foundView).sort((a, b) => (a.State === "Open" ? 0 : 1) - (b.State === "Open" ? 0 : 1) || b.Found.localeCompare(a.Found)), ["Customer", "CrmAgent", "PortalAgent", "Policy", "SellingAgent"]);
+    p.innerHTML = nowHtml + `<div class="explain" style="border-top:1px solid var(--line);font-weight:600;color:var(--ink);display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1">History - every wrong Agent of Record found so far</span><label class="small muted" style="font-weight:400;display:flex;align-items:center;gap:6px">Found on <select id="foundSel"><option value="All">All dates</option>${allFound.map(d => `<option value="${d}"${d === foundView ? " selected" : ""}>${fmtDate(d)}</option>`).join("")}</select></label></div>` + table(["", ...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "CRM says", "Correct agent", "Selling agent", "Found", "Fixed", ""], rows.map(e => `<tr><td>${e.State === "Open" ? '<span class="tag2 t-violet">Open</span>' : '<span class="tag2 t-green">Fixed</span>'}</td>${car ? `<td>${e.Carrier}</td>` : ""}<td><b>${esc(e.Customer)}</b></td><td>${esc(e.Policy)}</td><td>${esc(e.CrmAgent)}</td><td><span class="hl-red">${esc(e.PortalAgent)}</span>${OVR[ovKey(e.Carrier, e.Policy)] ? ' <span class="tag2 t-grey">set by you</span>' : ""} <button class="link edit-aor" data-c="${e.Carrier}" data-p="${esc(e.Policy)}" data-n="${esc(e.Customer)}" data-a="${esc(e.PortalAgent)}">Edit</button></td><td>${esc(e.SellingAgent)}</td><td>${fmtDate(e.Found)}</td><td>${fmtDate(e.FixedOn || "")}</td><td><button class="link del-aor" data-i="${AOR.indexOf(e)}" style="color:var(--red)">Remove</button></td></tr>`),
       "Kept day to day. An entry turns Fixed once a CRM file has the right agent.");
   } else {
     const rows = filterRows(agentRows(), ["Agent", "Carrier"]);
@@ -635,6 +636,7 @@ function renderPanel() {
   }
   p.querySelectorAll(".edit-aor").forEach(b => b.onclick = () => editAor(b.dataset));
   p.querySelectorAll(".agent-pick").forEach(s => s.onchange = () => pickAgent(s));
+  if ($("foundSel")) $("foundSel").onchange = () => { foundView = $("foundSel").value; renderPanel(); };
   p.querySelectorAll(".del-aor").forEach(b => b.onclick = async () => { const e = AOR[+b.dataset.i]; if (!e) return; const still = viewRows().some(r => r.Carrier === e.Carrier && r.Policy === e.Policy && r.Result === "Wrong Agent of Record");
     if (await modal("Remove from the history?", `${e.Customer} (${e.Carrier}, ${e.Policy}) - CRM said ${e.CrmAgent}, correct agent ${e.PortalAgent}.` + (still ? "\n\nThis customer is still wrong in today's files, so it will come back the next time the page checks them." : ""), [["Cancel", false], ["Remove", true, "danger"]])) { AOR.splice(+b.dataset.i, 1); persist(); render(); $("status").textContent = `${e.Customer} removed from the Agent of Record history.`; } });
   p.querySelectorAll(".move-np").forEach(b => b.onclick = () => { const { c, a, undo } = b.dataset, cf = CRM[c]; cf.noPortal = (cf.noPortal || []).filter(x => !same(x, a)); if (!undo) cf.noPortal.push(a); recheck(c); persist(); render(); $("status").textContent = undo ? `${a}: taken off Not found on portal.` : `${a}'s ${c} customers moved to Not found on portal.`; });
@@ -807,7 +809,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "4.3";
+const APP_VERSION = "4.4";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
