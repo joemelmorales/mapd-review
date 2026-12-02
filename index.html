@@ -131,10 +131,11 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
   <div class="actions">
     <button class="btn primary" id="btnResult" disabled>Download result file (Excel)</button>
     <button class="btn green" id="btnCsv" disabled>Export CSV for CRM import</button>
+    <button class="btn" id="btnMissing" disabled>Download missing lists (Excel)</button>
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 4.9 &middot; Dec 2, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 5.0 &middot; Dec 2, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -432,7 +433,7 @@ function compare(carrier, agents) {
     return { Customer: o.Name, Policy: o.Pol, Agent: o.Aor, Seller: o.Sell, Portal: real, PortalFile: b ? b.PortalAgent : "", Manual: !!man, Edited: !!OVR[ovKey(carrier, o.Pol)], Crm: o.K, Status: ps, Result: result, Effective: o.Eff, Sold: o.Sold, PortalEff: b ? b.EffectiveDate : "" };
   });
   // portal customers (same dates as this CRM file) who are not in it
-  model.notInCrm = onlyPortal.map(b => ({ Customer: b.Customer, Agent: b.PortalAgent, Status: b.Status || b.PortalStatus, Signed: b.SignedDate, Effective: b.EffectiveDate }));
+  model.notInCrm = onlyPortal.map(b => ({ Customer: b.Customer, Agent: b.PortalAgent, Status: b.Status || b.PortalStatus, Signed: b.SignedDate, Effective: b.EffectiveDate, Medicare: b.MedicareNumber || "", MemberID: b.MemberID || "", AppID: b.ApplicationID || "", DOB: b.DOB || "", PortalStatus: b.PortalStatus || "", Reason: b.StatusReason || "", Report: b.Report || "", Exported: b.ExportDate || "" }));
   // Agent of Record log
   const today = todayIso(), fixedNow = [];
   for (const e of AOR.filter(e => e.Carrier === carrier && e.State === "Open")) { const ov = OVR[ovKey(carrier, e.Policy)]; if (ov) e.PortalAgent = ov; }
@@ -601,6 +602,7 @@ function render() {
   $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
   renderPanel();
   $("btnResult").disabled = $("btnCsv").disabled = !Object.keys(RESULTS).some(c => shows(c));
+  $("btnMissing").disabled = !Object.keys(RESULTS).some(c => shows(c)) && !ADDED.length;
 }
 function filterRows(rows, keys) { const q = $("search").value.trim().toLowerCase(); return q ? rows.filter(r => keys.some(k => String(r[k] ?? "").toLowerCase().includes(q))) : rows; }
 function table(head, rows, explain) {
@@ -791,6 +793,25 @@ $("search").oninput = renderPanel;
 $("btnResult").onclick = () => { for (const c of CARRIERS) if (RESULTS[c] && shows(c)) XLSX.writeFile(buildWorkbook(RESULTS[c]), RESULTS[c].name); };
 $("btnCsv").onclick = () => { for (const c of CARRIERS) { const m = RESULTS[c]; if (!m || !shows(c)) continue; const { text, n } = csvFromModel(m); downloadBlob(`${c} Ready for Import ${m.tag}.csv`, text, "text/csv;charset=utf-8"); $("status").textContent = `CSV saved - ${n} policies (${c}).`; } };
 
+// ---------- one spreadsheet with both missing lists and every detail we have ----------
+$("btnMissing").onclick = () => {
+  const H = ["List", "Carrier", "Customer", "Agent of Record", "CRM says (Agent of Record)", "CRM Policy #", "Date Sold / Signed", "Effective Date", "Carrier Portal Status", "Portal status (as on the portal)", "Status reason", "Medicare Number", "Member ID", "Application ID", "Date of Birth", "Selling Agent", "Enrollment Agent", "Plan ID / Policy #", "MARX / Policy Status", "Submitted for Payment", "Expected Payment From", "Portal file of", "Portal report", "Portal file date", "Note", "Entered by you", "Done"];
+  const rows = [];
+  const d = v => isD(v) ? v.d : str(v);
+  for (const r of viewRows().filter(r => r.Result === "Not found")) {
+    const g = (CRM[r.Carrier] && CRM[r.Carrier].grid || []).find(x => str(x[0]) === r.Policy) || [], man = MAN[ovKey(r.Carrier, r.Policy)];
+    rows.push(["Not found on portal (in CRM, not in any portal file)", r.Carrier, r.Customer, r.Portal || r.Agent, r.Agent, r.Policy, fmtDate(d(g[1]) || r.Sold), fmtDate(d(g[8]) || r.Effective), man ? man.Status : str(g[10]), "", "", str(g[7]), "", "", "", str(g[2]), str(g[3]), str(g[9]), str(g[11]), str(g[12]), str(g[13]), "", "", "", man ? man.Note || "" : "", [man ? "status" : "", OVR[ovKey(r.Carrier, r.Policy)] ? "agent" : ""].filter(Boolean).join(", "), ""]);
+  }
+  for (const m of notInCrmRows()) rows.push(["Not found in CRM (on the portal, not in the CRM file)", m.Carrier, m.Customer, m.Agent, "", "", fmtDate(m.Signed), fmtDate(m.Effective), m.Status, m.PortalStatus || "", m.Reason || "", m.Medicare || "", m.MemberID || "", m.AppID || "", fmtDate(m.DOB || ""), "", "", "", "", "", "", m.Added ? "" : (RESULTS[m.Carrier].notInCrm.find(x => nicKey(m.Carrier, x.Customer, x.Agent) === m.Key) || {}).Agent || "", m.Report || "", m.Exported ? fmtDate(String(m.Exported).slice(0, 10)) : "", m.Note || "", m.Added ? "added by you" : m.Edited ? "edited" : "", m.Done ? "Yes" : ""]);
+  if (!rows.length) { $("status").textContent = "Both missing lists are empty - nothing to download."; return; }
+  const ws = XLSX.utils.aoa_to_sheet([H, ...rows]);
+  H.forEach((_, c) => { const a = XLSX.utils.encode_cell({ r: 0, c }); ws[a].s = { font: { bold: true }, fill: { patternType: "solid", fgColor: { rgb: "D6DCE4" } } }; });
+  rows.forEach((row, i) => { const fill = row[0].startsWith("Not found on portal") ? "FDECEA" : "EAF1FD"; for (let c = 0; c < 3; c++) { const a = XLSX.utils.encode_cell({ r: i + 1, c }); if (ws[a]) ws[a].s = { fill: { patternType: "solid", fgColor: { rgb: fill } } }; } });
+  ws["!cols"] = H.map((h, i) => ({ wch: i === 0 ? 44 : Math.max(12, Math.min(28, h.length + 2)) })); ws["!autofilter"] = { ref: ws["!ref"] }; ws["!freeze"] = { xSplit: 0, ySplit: 1 };
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Missing lists");
+  const name = `MAPD Missing lists ${carrierView === "All" ? "All carriers" : carrierView}${dateView === "All" ? "" : " " + fmtDate(dateView).replace(/\//g, ".")}.xlsx`;
+  XLSX.writeFile(wb, name); $("status").textContent = `${name} saved - ${rows.length} customers.`;
+};
 // ---------- settings ----------
 $("openSettings").onclick = async () => {
   const w = document.createElement("div");
@@ -814,7 +835,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "4.9";
+const APP_VERSION = "5.0";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
