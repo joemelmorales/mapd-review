@@ -284,7 +284,7 @@ header .nav a:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(147,197,253,.
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.6 &middot; Dec 3, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.7 &middot; Dec 3, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -1210,8 +1210,11 @@ function renderMarx() {
   p.querySelectorAll(".marx-undo").forEach(b => b.onclick = () => { const r = find(b.dataset.p); r.Marx = r.Orig; saveMarx(); renderMarx(); $("marxStatus").textContent = `${r.Policy}: back to ${r.Orig || "blank"}.`; });
   $("marxCsv").disabled = $("marxClear").disabled = !MARX.rows.length; $("marxBulkGo").disabled = !rows.length;
 }
-// file name from the Date Sold range, like your earlier ones: "MAPD MARX 12.01.csv" or "MAPD MARX 11.24-11.30.csv"
+// file name: the imported file's own name with .csv ("MAPD MARX UHC 12.01.xls" -> "MAPD MARX UHC 12.01.csv").
+// Only when several files were imported: from the Date Sold range, e.g. "MAPD MARX 12.01.csv" or "MAPD MARX 11.24-11.30.csv"
 function marxFileName() {
+  const own = [...new Set(MARX.rows.map(r => r.File).filter(Boolean))];
+  if (own.length === 1) return own[0].replace(/\.[^.]+$/, "") + ".csv";
   const ds = MARX.rows.map(r => /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(r.Sold)).filter(Boolean).map(m => `${m[3]}-${pad(+m[1])}-${pad(+m[2])}`).sort();
   const md = d => d.slice(5).replace("-", "."), a = ds[0], b = ds[ds.length - 1];
   return `MAPD MARX ${!a ? fmtDate(todayIso()).slice(0, 5).replace("/", ".") : a === b ? md(a) : md(a) + "-" + md(b)}.csv`;
@@ -1285,7 +1288,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "6.6";
+const APP_VERSION = "6.7";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
