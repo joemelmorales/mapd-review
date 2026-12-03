@@ -282,7 +282,19 @@ body.intro .bar{animation-delay:.3s}body.intro .tabs{animation-delay:.34s}body.i
 .steps{align-items:start}
 .panel.swap>*{animation:fadeUp .24s var(--ease-out) both}
 .modal.on{animation:fadeIn .18s ease-out}@keyframes fadeIn{from{opacity:0}}
-@media (forced-colors:active){.num .v{color:CanvasText;background:none}}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* v7.0 - 21st.dev "Animated Tabs" (pill indicator slides to the open list) + "Halo Dropzone" (glowing trail runs round the drop box) */
+.tabs{position:relative}
+.tab{position:relative;z-index:1}
+.tabs .tab.on{background:transparent;box-shadow:none}
+.tab-ind{position:absolute;left:0;top:0;z-index:0;border-radius:7px;background:#fff;box-shadow:0 4px 14px -6px rgba(79,70,229,.35),0 1px 2px rgba(0,0,0,.06);pointer-events:none}
+.tab-ind.go{transition:transform .34s cubic-bezier(.34,1.25,.64,1),width .34s cubic-bezier(.34,1.25,.64,1),height .2s}
+@property --halo{syntax:"<angle>";inherits:false;initial-value:0deg}
+.drop{position:relative;isolation:isolate}
+.drop::after{content:"";position:absolute;inset:-1.5px;border-radius:inherit;padding:2px;background:conic-gradient(from var(--halo),transparent 0 62%,#a5b4fc 76%,#6366f1 88%,#7c3aed 96%,transparent);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .25s;pointer-events:none}
+.drop:hover::after,.drop.over::after,.drop:focus-visible::after{opacity:1;animation:halo 2.2s linear infinite}
+.drop.over{box-shadow:0 0 0 4px rgba(99,102,241,.14),0 14px 34px -14px rgba(124,58,237,.5)}
+@keyframes halo{to{--halo:360deg}}
+@media (forced-colors:active){.num .v{color:CanvasText;background:none}.tab-ind{border:2px solid Highlight}.drop::after{display:none}}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -335,7 +347,7 @@ body.intro .bar{animation-delay:.3s}body.intro .tabs{animation-delay:.34s}body.i
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.9 &middot; Dec 3, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.0 &middot; Dec 3, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -864,6 +876,19 @@ const ICON_EDIT = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" s
 const ICON_DEL = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/><path d="M10 11v6M14 11v6"/></svg>`;
 // ---------- motion helpers ----------
 const CALM = matchMedia("(prefers-reduced-motion: reduce)"), PREV_TILE = {};
+// sliding highlight behind the open tab (adapted from 21st.dev "Animated Tabs", pill style)
+let TAB_POS = null;
+function tabSpot() { const on = $("tabs").querySelector(".tab.on"); return on && on.offsetWidth ? { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight } : null; }
+function putInd(ind, p) { ind.style.transform = `translate(${p.x}px,${p.y}px)`; ind.style.width = p.w + "px"; ind.style.height = p.h + "px"; }
+function slideTab() {
+  const box = $("tabs"), ind = document.createElement("span"), to = tabSpot();
+  ind.className = "tab-ind"; ind.setAttribute("aria-hidden", "true"); box.prepend(ind);
+  if (!to) { TAB_POS = null; return; }
+  if (TAB_POS && !CALM.matches && (TAB_POS.x !== to.x || TAB_POS.y !== to.y || TAB_POS.w !== to.w)) { putInd(ind, TAB_POS); void ind.offsetWidth; ind.classList.add("go"); }
+  putInd(ind, to); TAB_POS = to;
+}
+// keep it in place when the window resizes or the list comes back into view
+if (window.ResizeObserver) new ResizeObserver(() => { const ind = $("tabs") && $("tabs").querySelector(".tab-ind"), to = ind && tabSpot(); if (to) { ind.classList.remove("go"); putInd(ind, to); TAB_POS = to; } }).observe(document.getElementById("tabs"));
 // summary numbers count from the old value to the new one (skipped if the computer asks for less motion)
 function countUp() {
   $("summary").querySelectorAll(".num").forEach(b => { const t = b.dataset.t, v = b.querySelector(".v"), to = +v.dataset.n, from = PREV_TILE[t] ?? 0; PREV_TILE[t] = to;
@@ -912,6 +937,7 @@ function render() {
   $("tabs").innerHTML = Object.keys(names).map(k => `<button class="tab${k === tab ? " on" : ""}" data-t="${k}" role="tab" id="tab-${k}" aria-selected="${k === tab}" aria-controls="panel" tabindex="${k === tab ? 0 : -1}">${names[k]}<span class="c">${counts[k]}</span></button>`).join("");
   $("panel").setAttribute("aria-labelledby", "tab-" + tab);
   $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+  slideTab();
   // arrow keys move between the tabs
   $("tabs").onkeydown = e => { const keys = Object.keys(names), i = keys.indexOf(tab); let j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? keys.length - 1 : null; if (j === null) return; e.preventDefault(); tab = keys[(j + keys.length) % keys.length]; render(); $("tab-" + tab).focus(); };
   if (STORAGE_NOTES.length) { $("status").textContent = STORAGE_NOTES.splice(0).join(" "); }
@@ -1349,7 +1375,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "6.9";
+const APP_VERSION = "7.0";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
