@@ -45,7 +45,7 @@ header .gear{margin-left:6px}
 .chip{background:var(--grey-soft);border-radius:14px;padding:3px 10px;font-size:12px}
 .chip.ok{background:var(--green-soft);color:var(--green);display:inline-flex;align-items:center;gap:4px}
 .chip .x{background:none;border:0;color:var(--muted);font-size:15px;line-height:1;cursor:pointer;padding:0 2px 0 4px;border-radius:8px}.chip .x:hover{color:var(--red)}
-.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .num{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;text-align:left;font:inherit;color:inherit}
 .num:hover{border-color:#c5cedb}
 .num .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -85,7 +85,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
 .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}textarea{width:100%;height:170px}
 .note{font-size:12px;color:var(--muted)}
 .privacy{font-size:12px;color:var(--muted);margin-top:18px;text-align:center}
-@media (max-width:1000px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1000px){.summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.steps{grid-template-columns:1fr}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}input[type=search]{min-width:0;width:100%;margin-left:0}header .tag{display:none}.settings-grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -135,7 +135,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 5.0 &middot; Dec 2, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 5.1 &middot; Dec 2, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -551,6 +551,16 @@ function notInCrmRows() {
   }
   return out;
 }
+// every customer of the loaded CRM file(s) whose Carrier Portal Status is blank (all = every customer)
+function notFilledRows(all) {
+  const out = [];
+  for (const c of CARRIERS) {
+    const cf = CRM[c]; if (!cf || !cf.grid || !shows(c)) continue; const view = new Map(((RESULTS[c] && RESULTS[c].view) || []).map(v => [v.Policy, v]));
+    for (let r = 1; r < cf.grid.length; r++) { const g = cf.grid[r]; if (str(g[6]) !== CARTXT[c]) continue; const sold = iso(g[1]); if (!onDate(sold)) continue; const blank = !str(g[10]); if (!all && !blank) continue;
+      const v = view.get(str(g[0])); out.push({ Carrier: c, Policy: str(g[0]), Customer: str(g[5]), Agent: str(g[4]), Sold: sold, Effective: iso(g[8]), Status: v ? v.Status : "", WillFill: !!(v && v.Status && v.Result !== "Not found"), Manual: !!(v && v.Manual), Checked: !!v }); }
+  }
+  return out.sort((a, b) => (a.Carrier + a.Agent + a.Customer).localeCompare(b.Carrier + b.Agent + b.Customer));
+}
 function missing(type) { return MISS.filter(m => m.Type === type && m.State !== "Resolved" && shows(m.Carrier)); }
 function wrongAor() { return AOR.filter(e => shows(e.Carrier) && onDate(e.DateSold)); }
 function agentRows() {
@@ -592,12 +602,13 @@ function render() {
   // summary
   const v = viewRows(), matched = v.filter(r => r.Result !== "Not found").length;
   const mCrm = notInCrmRows().filter(r => !r.Done).length, mPortal = v.filter(r => r.Result === "Not found").length, wrong = v.filter(r => r.Result === "Wrong Agent of Record" && !FIXD[ovKey(r.Carrier, r.Policy)]).length;
-  const tiles = [["customers", matched, "Matched", "g"], ["notonportal", mPortal, "In CRM, not found on portal", "r"], ["notincrm", mCrm, "On portal, not found in CRM", "r"], ["wrong", wrong, "Wrong Agent of Record", "p"]];
+  const nf = notFilledRows(), nfOpen = nf.filter(r => !r.WillFill).length;
+  const tiles = [["notfilled", nfOpen, "Not filled yet in the CRM", "a"], ["customers", matched, "Matched", "g"], ["notonportal", mPortal, "In CRM, not found on portal", "r"], ["notincrm", mCrm, "On portal, not found in CRM", "r"], ["wrong", wrong, "Wrong Agent of Record", "p"]];
   $("summary").innerHTML = tiles.map(([t, n, l, c]) => `<button class="num ${c}" data-t="${t}"><div class="v">${n}</div><div class="l">${l}</div></button>`).join("");
   $("summary").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
   // tabs
-  const counts = { customers: matched, notonportal: mPortal, notincrm: mCrm, wrong, agents: agentRows().length };
-  const names = { customers: "Matched", notonportal: "Not found on portal", notincrm: "Not found in CRM", wrong: "Wrong Agent of Record", agents: "Agents" };
+  const counts = { notfilled: nfOpen, customers: matched, notonportal: mPortal, notincrm: mCrm, wrong, agents: agentRows().length };
+  const names = { notfilled: "Not filled yet", customers: "Matched", notonportal: "Not found on portal", notincrm: "Not found in CRM", wrong: "Wrong Agent of Record", agents: "Agents" };
   $("tabs").innerHTML = Object.keys(names).map(k => `<button class="tab${k === tab ? " on" : ""}" data-t="${k}">${names[k]}<span class="c">${counts[k]}</span></button>`).join("");
   $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
   renderPanel();
@@ -618,6 +629,11 @@ function renderPanel() {
     p.innerHTML = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "Agent of Record (result file)", "Date sold", "Effective date", "Carrier Portal Status"],
       rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${r.Result === "Wrong Agent of Record" && !FIXD[ovKey(r.Carrier, r.Policy)] ? `<span class="hl-red">${esc(r.Portal)}</span> <span class="muted small">CRM says ${esc(r.Agent)}</span>` : esc(r.Portal || r.Agent)}${r.Result === "Wrong Agent of Record" && FIXD[ovKey(r.Carrier, r.Policy)] ? ' <span class="tag2 t-green">fixed</span>' : ""}${r.Edited ? ' <span class="tag2 t-grey">set by you</span>' : ""} <button class="link edit-aor" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}" data-a="${esc(r.Portal || r.Agent)}">Edit</button></td><td>${fmtDate(r.Sold)}</td><td>${fmtDate(r.Effective)}</td><td>${statusTag(r.Status)}${r.Manual ? ` <span class="tag2 t-blue">entered by you</span> <button class="link set-status" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}">Change</button>` : ""}</td></tr>`),
       Object.keys(RESULTS).length ? "Found in both the CRM file and the portal file (or the status was entered by you). The status shown goes into the result file and the CSV." : "Now step 2: import the agents' portal files.");
+  } else if (tab === "notfilled") {
+    const nf = notFilledRows(), all = notFilledRows(true), rows = filterRows([...nf].sort((x, y) => (x.WillFill ? 1 : 0) - (y.WillFill ? 1 : 0)), ["Customer", "Agent", "Policy", "Status"]);
+    const filledN = all.length - nf.length, willN = nf.filter(r => r.WillFill).length;
+    p.innerHTML = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "Agent of Record", "Date sold", "Effective date", "Carrier Portal Status in the CRM", "What the page found"], rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${esc(r.Agent)}</td><td>${fmtDate(r.Sold)}</td><td>${fmtDate(r.Effective)}</td><td><span class="tag2 t-amber">blank</span></td><td>${r.WillFill ? `${statusTag(r.Status)} <span class="small muted">${r.Manual ? "entered by you" : "from the portal"} - goes into the result file and CSV</span>` : r.Checked ? '<span class="tag2 t-red">Not found on portal</span> <button class="link set-status" data-c="' + r.Carrier + '" data-p="' + esc(r.Policy) + '" data-n="' + esc(r.Customer) + '">Enter status</button>' : `<span class="tag2 t-grey">no portal file for ${esc(r.Agent)} yet</span>`}</td></tr>`),
+      `This CRM file has ${all.length} customer${all.length === 1 ? "" : "s"}: <b>${filledN}</b> already filled in, <b>${nf.length}</b> still blank` + (willN ? ` (<b>${willN}</b> of them get their status from the portal now, <b>${nf.length - willN}</b> still need one).` : ".") + " Re-import an older CRM export here to see what is still left for that day.");
   } else if (tab === "notincrm") {
     const rows = filterRows(notInCrmRows(), ["Customer", "Agent", "Status", "Note"]);
     p.innerHTML = `<div class="explain" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1">In the portal file, but not in the CRM file. Add these to the CRM, then tick Done. You can also correct a line, or add someone yourself.</span><button class="btn" id="addNic">+ Add someone not in the CRM</button></div>` +
@@ -835,7 +851,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "5.0";
+const APP_VERSION = "5.1";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
