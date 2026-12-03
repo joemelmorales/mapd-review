@@ -137,7 +137,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 5.9 &middot; Dec 2, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.0 &middot; Dec 2, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -924,15 +924,15 @@ $("btnMissing").onclick = () => {
 // ---------- Missing history -> Excel, every detail ----------
 function exportHistory(rows, what) {
   if (!rows.length) { $("status").textContent = "Nothing in this list to download."; return; }
-  const H = ["List", "State", "Found on", "Carrier", "Customer", "Agent of Record", "CRM Policy #", "Date Sold / Signed", "Effective Date", "Carrier Portal Status (CRM)", "Status on the portal", "Portal status (as on the portal)", "Status reason", "Medicare Number", "Member ID", "Application ID", "Date of Birth", "Selling Agent", "Enrollment Agent", "Plan ID / Policy #", "MARX / Policy Status", "Submitted for Payment", "Expected Payment From", "Portal report", "Portal file date", "Resolved on", "How it was resolved", "From CRM file", "Details"];
-  const data = rows.map(h => [h.List, h.State, fmtDate(h.Found || ""), h.Carrier, h.Customer, h.Agent, h.Policy || "", fmtDate(h.Date || ""), fmtDate(h.Effective || ""), h.CrmStatus || "", h.PortalStatus || "", h.PortalRaw || "", h.Reason || "", h.Medicare || "", h.MemberID || "", h.AppID || "", fmtDate(h.DOB || ""), h.Selling || "", h.Enrollment || "", h.PlanId || "", h.Marx || "", h.PaySubmitted || "", h.PayFrom || "", h.Report || "", fmtDate(h.PortalFileDate || ""), fmtDate(h.ResolvedOn || ""), h.ResolvedHow || "", h.CrmFile || "", h.Details || ""]);
+  const H = ["List", "Found on", "Carrier", "Customer", "Agent of Record", "CRM Policy #", "Date Sold / Signed", "Effective Date", "Carrier Portal Status (CRM)", "Status on the portal", "Portal status (as on the portal)", "Status reason", "Medicare Number", "Member ID", "Application ID", "Date of Birth", "Selling Agent", "Enrollment Agent", "Plan ID / Policy #", "MARX / Policy Status", "Submitted for Payment", "Expected Payment From", "Portal report", "Portal file date", "Resolved on", "How it was resolved", "From CRM file", "Details"];
+  const data = rows.map(h => [h.List, fmtDate(h.Found || ""), h.Carrier, h.Customer, h.Agent, h.Policy || "", fmtDate(h.Date || ""), fmtDate(h.Effective || ""), h.CrmStatus || "", h.PortalStatus || "", h.PortalRaw || "", h.Reason || "", h.Medicare || "", h.MemberID || "", h.AppID || "", fmtDate(h.DOB || ""), h.Selling || "", h.Enrollment || "", h.PlanId || "", h.Marx || "", h.PaySubmitted || "", h.PayFrom || "", h.Report || "", fmtDate(h.PortalFileDate || ""), fmtDate(h.ResolvedOn || ""), h.ResolvedHow || "", h.CrmFile || "", h.Details || ""]);
   // then every original column the CRM file or the portal file had, one column each
   const crmKeys = [], portalKeys = []; for (const h of rows) { for (const k of Object.keys(h.CrmColumns || {})) if (!crmKeys.includes(k)) crmKeys.push(k); for (const k of Object.keys(h.PortalColumns || {})) if (!portalKeys.includes(k)) portalKeys.push(k); }
   const fmtV = v => /^\d{4}-\d\d-\d\d$/.test(v || "") ? fmtDate(v) : (v ?? "");
   H.push(...crmKeys.map(k => "CRM: " + k), ...portalKeys.map(k => "Portal: " + k));
   rows.forEach((h, i) => data[i].push(...crmKeys.map(k => fmtV((h.CrmColumns || {})[k])), ...portalKeys.map(k => fmtV((h.PortalColumns || {})[k]))));
   const ws = XLSX.utils.aoa_to_sheet([H, ...data]);
-  H.forEach((_, c) => { const a = XLSX.utils.encode_cell({ r: 0, c }); ws[a].s = { font: { bold: true }, fill: { patternType: "solid", fgColor: { rgb: c < 29 ? "D6DCE4" : c < 29 + crmKeys.length ? "FDE9D9" : "DDEBF7" } } }; });
+  H.forEach((_, c) => { const a = XLSX.utils.encode_cell({ r: 0, c }); ws[a].s = { font: { bold: true }, fill: { patternType: "solid", fgColor: { rgb: c < 28 ? "D6DCE4" : c < 28 + crmKeys.length ? "FDE9D9" : "DDEBF7" } } }; });
   data.forEach((row, i) => { const fill = row[0] === "Not found on portal" ? "FDECEA" : "EAF1FD"; for (let c = 0; c < 4; c++) { const a = XLSX.utils.encode_cell({ r: i + 1, c }); if (ws[a]) ws[a].s = { fill: { patternType: "solid", fgColor: { rgb: fill } } }; } });
   ws["!cols"] = H.map(h => ({ wch: Math.max(12, Math.min(30, h.length + 2)) })); ws["!autofilter"] = { ref: ws["!ref"] }; ws["!freeze"] = { xSplit: 0, ySplit: 1 };
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Missing history");
@@ -962,7 +962,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "5.9";
+const APP_VERSION = "6.0";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
