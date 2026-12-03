@@ -219,6 +219,7 @@ td{font-variant-numeric:tabular-nums}
   input[type=search]{min-width:0;width:100%}.steps{grid-template-columns:minmax(0,1fr)}.card{min-width:0}.step-h{flex-wrap:wrap;gap:6px}
   .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tab{white-space:nowrap;flex:0 0 auto}.bar>label{flex:1}}
 @media (forced-colors:active){header h1{color:CanvasText;background:none}}
+.moved{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px max(16px,calc((100vw - 1280px)/2 + 16px));background:#eff6ff;border-bottom:1px solid #bfdbfe;font-size:13px}.moved a{color:var(--blue);font-weight:600}.moved .btn{margin-left:auto;padding:7px 14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -271,7 +272,7 @@ td{font-variant-numeric:tabular-nums}
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.2 &middot; Dec 3, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.4 &middot; Dec 3, 2026</div>
 </main>
 
 <div class="modal" id="modal"><div class="box" role="dialog" aria-modal="true" aria-labelledby="mTitle" aria-describedby="mText"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -616,7 +617,7 @@ function compare(carrier, agents) {
     const e = MISS.find(m => m.Type === "Missing from the CRM" && m.Carrier === carrier && m.State !== "Resolved" && m.Customer === b.Customer && m.Agent === b.PortalAgent);
     if (!e) MISS.push({ Type: "Missing from the CRM", Carrier: carrier, Customer: b.Customer, Policy: "", Agent: b.PortalAgent, ...info, Found: today, State: "Open", SeenOn: "" }); else Object.assign(e, info); }
   const crmNames = new Set(all.filter(o => o.Car === CT).map(o => o.NN)), nowFound = new Set(mine.filter(o => o.F).map(o => o.Pol)); let cleared = 0;
-  for (const m of MISS.filter(m => m.Carrier === carrier && m.State !== "Resolved")) {
+  for (const m of MISS.filter(m => m.Carrier === carrier && m.State !== "Resolved" && m.State !== "Deleted")) {
     if (m.Type === "Missing from the portal" && m.Policy && (nowFound.has(m.Policy) || MAN[ovKey(carrier, m.Policy)])) { m.State = "Resolved"; m.SeenOn = today; m.ResolvedOn = today; m.ResolvedHow = nowFound.has(m.Policy) ? "turned up in a portal file" : "status entered by you"; cleared++; }
     else if (m.Type === "Missing from the CRM" && (crmNames.has(m.Customer) || book.some(b => b.Customer === m.Customer && b.PortalAgent === m.Agent && matched.has(b.Key)))) { m.State = "Resolved"; m.SeenOn = today; m.ResolvedOn = today; m.ResolvedHow = "now in the CRM file"; cleared++; }
   }
@@ -730,11 +731,11 @@ const nicKey = (c, name, agent) => c + "|" + name + "|" + agent;
 function notInCrmRows() {
   // every customer ever found on a portal but not in the CRM (all carriers, every CRM file and day) until it turns up in a CRM file, plus the ones from today's check and the ones you added
   const out = [], seen = new Set();
-  const push = (c, r, m) => { const k = nicKey(c, r.Customer, r.Agent); if (seen.has(k)) return; seen.add(k); const ed = NIC[k] || {};
+  const push = (c, r, m) => { const k = nicKey(c, r.Customer, r.Agent); if (seen.has(k)) return; seen.add(k); if (m && m.State === "Deleted") return; /* deleted by you - stays hidden */ const ed = NIC[k] || {};
     out.push({ ...(m || {}), ...r, Carrier: c, OrigAgent: r.Agent, Agent: ed.Agent || r.Agent, Status: ed.Status || r.Status, Note: ed.Note || "", Edited: !!NIC[k], Key: k, Done: !!m && m.State === "Seen", I: m ? MISS.indexOf(m) : -1, Found: m ? m.Found : "" }); };
   for (const c of CARRIERS) {
     if (!shows(c)) continue;
-    for (const m of MISS) if (m.Type === "Missing from the CRM" && m.Carrier === c && m.State !== "Resolved" && onDate(m.Date || "")) push(c, { Customer: m.Customer, Agent: m.Agent, Status: m.PortalStatus || (m.Details || "").replace(/^On .*?'s portal: /, "").split(",")[0], Signed: m.Date || "", Effective: m.Effective || "", Medicare: m.Medicare, MemberID: m.MemberID, AppID: m.AppID, DOB: m.DOB, PortalStatus: m.PortalRaw, Reason: m.Reason, Report: m.Report, Exported: m.PortalFileDate }, m);
+    for (const m of MISS) if (m.Type === "Missing from the CRM" && m.Carrier === c && m.State !== "Resolved" && m.State !== "Deleted" && onDate(m.Date || "")) push(c, { Customer: m.Customer, Agent: m.Agent, Status: m.PortalStatus || (m.Details || "").replace(/^On .*?'s portal: /, "").split(",")[0], Signed: m.Date || "", Effective: m.Effective || "", Medicare: m.Medicare, MemberID: m.MemberID, AppID: m.AppID, DOB: m.DOB, PortalStatus: m.PortalRaw, Reason: m.Reason, Report: m.Report, Exported: m.PortalFileDate }, m);
     const res = RESULTS[c]; if (res && res.notInCrm) for (const r of res.notInCrm) if (onDate(r.Signed)) push(c, r, MISS.find(x => x.Type === "Missing from the CRM" && x.Carrier === c && x.Customer === r.Customer && x.Agent === r.Agent && x.State !== "Resolved"));
     ADDED.forEach((a, i) => { if (a.Carrier === c && onDate(a.Signed)) out.push({ ...a, Added: true, AI: i, Done: !!a.Done }); });
   }
@@ -751,11 +752,11 @@ function notFilledRows(all) {
 }
 // every customer ever found missing (both lists, every day and CRM file), plus the ones added by hand
 function historyRows() {
-  const out = MISS.filter(m => shows(m.Carrier) && onDate(m.Date || "") && !(m.Type === "Missing from the portal" && str(m.CrmStatus))).map(m => ({ ...m, I: MISS.indexOf(m), List: m.Type === "Missing from the CRM" ? "Not found in CRM" : "Not found on portal", State: m.State === "Seen" ? "Done" : m.State }));
+  const out = MISS.filter(m => m.State !== "Deleted" && shows(m.Carrier) && onDate(m.Date || "") && !(m.Type === "Missing from the portal" && str(m.CrmStatus))).map(m => ({ ...m, I: MISS.indexOf(m), List: m.Type === "Missing from the CRM" ? "Not found in CRM" : "Not found on portal", State: m.State === "Seen" ? "Done" : m.State }));
   ADDED.forEach((a, i) => { if (shows(a.Carrier) && onDate(a.Signed)) out.push({ Type: "Missing from the CRM", List: "Not found in CRM", Carrier: a.Carrier, Customer: a.Customer, Agent: a.Agent, Policy: "", Date: a.Signed, Effective: a.Effective, PortalStatus: a.Status, Details: a.Note ? "Added by you: " + a.Note : "Added by you", Found: a.Found || "", State: a.Done ? "Done" : "Open", AI: i, Added: true }); });
   return out.sort((a, b) => (b.Found || "").localeCompare(a.Found || "") || a.Carrier.localeCompare(b.Carrier) || a.Agent.localeCompare(b.Agent) || a.Customer.localeCompare(b.Customer));
 }
-function missing(type) { return MISS.filter(m => m.Type === type && m.State !== "Resolved" && shows(m.Carrier)); }
+function missing(type) { return MISS.filter(m => m.Type === type && m.State !== "Resolved" && m.State !== "Deleted" && shows(m.Carrier)); }
 function wrongAor() { return AOR.filter(e => shows(e.Carrier) && onDate(e.DateSold)); }
 function agentRows() {
   const out = [];
@@ -857,7 +858,7 @@ function renderPanel() {
   } else if (tab === "notincrm") {
     const rows = filterRows(notInCrmRows(), ["Customer", "Agent", "Status", "Note"]);
     p.innerHTML = `<div class="explain" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1">On a portal, but not in the CRM - every one the page has found, for every carrier and day, kept until it shows up in a CRM file. Add them to the CRM, then tick Done. Only ticked customers are downloaded.</span><button class="btn" id="dlNic" title="Only the customers you ticked are downloaded">Download ticked (Excel)</button><button class="btn" id="addNic">+ Add someone not in the CRM</button></div>` +
-      table(["Done", ...(car ? ["Carrier"] : []), "Customer", "Agent of Record", "Signed", "Effective date", "Carrier Portal Status", "Found", "Note", ""], rows.map(m => `<tr><td>${m.Added ? `<input type="checkbox" data-ai="${m.AI}" ${m.Done ? "checked" : ""} aria-label="Done: ${esc(m.Customer)}">` : m.I >= 0 ? `<input type="checkbox" data-i="${m.I}" ${m.Done ? "checked" : ""} aria-label="Done: ${esc(m.Customer)}">` : ""}</td>${car ? `<td>${m.Carrier}</td>` : ""}<td><b>${esc(m.Customer)}</b>${m.Added ? ' <span class="tag2 t-blue">added by you</span>' : m.Edited ? ' <span class="tag2 t-grey">edited</span>' : ""}</td><td>${agentPick(m.Carrier, m.Agent, m.Added ? `data-kind="add" data-ai="${m.AI}"` : `data-kind="nic" data-k="${esc(m.Key)}"`)}</td><td>${fmtDate(m.Signed)}</td><td>${fmtDate(m.Effective)}</td><td>${statusTag(m.Status)}</td><td class="small">${fmtDate(m.Found || "")}</td><td class="small">${esc(m.Note || "")}</td><td style="white-space:nowrap"><button class="link edit-nic" data-k="${esc(m.Key || "")}" data-ai="${m.Added ? m.AI : ""}">Edit</button>${m.Added ? ` &middot; <button class="link del-nic" data-ai="${m.AI}" style="color:var(--red)">Remove</button>` : ""}</td></tr>`), "");
+      table(["Done", ...(car ? ["Carrier"] : []), "Customer", "Agent of Record", "Signed", "Effective date", "Carrier Portal Status", "Found", "Note", ""], rows.map(m => `<tr><td>${m.Added ? `<input type="checkbox" data-ai="${m.AI}" ${m.Done ? "checked" : ""} aria-label="Done: ${esc(m.Customer)}">` : m.I >= 0 ? `<input type="checkbox" data-i="${m.I}" ${m.Done ? "checked" : ""} aria-label="Done: ${esc(m.Customer)}">` : ""}</td>${car ? `<td>${m.Carrier}</td>` : ""}<td><b>${esc(m.Customer)}</b>${m.Added ? ' <span class="tag2 t-blue">added by you</span>' : m.Edited ? ' <span class="tag2 t-grey">edited</span>' : ""}</td><td>${agentPick(m.Carrier, m.Agent, m.Added ? `data-kind="add" data-ai="${m.AI}"` : `data-kind="nic" data-k="${esc(m.Key)}"`)}</td><td>${fmtDate(m.Signed)}</td><td>${fmtDate(m.Effective)}</td><td>${statusTag(m.Status)}</td><td class="small">${fmtDate(m.Found || "")}</td><td class="small">${esc(m.Note || "")}</td><td style="white-space:nowrap"><button class="link edit-nic" data-k="${esc(m.Key || "")}" data-ai="${m.Added ? m.AI : ""}">Edit</button> &middot; ${m.Added ? `<button class="link del-nic" data-ai="${m.AI}" style="color:var(--red)" aria-label="Delete ${esc(m.Customer)}">Delete</button>` : `<button class="link del-nicm" data-k="${esc(m.Key)}" style="color:var(--red)" aria-label="Delete ${esc(m.Customer)}">Delete</button>`}</td></tr>`), "");
     $("addNic").onclick = () => editNic(null);
     $("dlNic").onclick = () => { const ticked = rows.filter(m => m.Done); if (!ticked.length) { $("status").textContent = "Tick the customers you want first - only ticked ones are downloaded."; return; } exportHistory(ticked.map(m => ({ ...m, List: "Not found in CRM", State: m.Done ? "Done" : "Open", Date: m.Signed, PortalStatus: m.Status, PortalRaw: m.PortalRaw || m.PortalStatus, Details: [m.Added ? "Added by you" : m.Edited ? "Edited by you" : "", m.Note || ""].filter(Boolean).join(": ") || m.Details || "", Agent: m.Agent })), "Not found in CRM"); };
   } else if (tab === "notonportal") {
@@ -886,7 +887,13 @@ function renderPanel() {
   p.querySelectorAll(".move-np").forEach(b => b.onclick = () => { const { c, a, undo } = b.dataset, cf = CRM[c]; cf.noPortal = (cf.noPortal || []).filter(x => !same(x, a)); if (!undo) cf.noPortal.push(a); recheck(c); persist(); render(); $("status").textContent = undo ? `${a}: taken off Not found on portal.` : `${a}'s ${c} customers moved to Not found on portal.`; });
   p.querySelectorAll(".set-status").forEach(b => b.onclick = () => setStatus(b.dataset));
   p.querySelectorAll(".edit-nic").forEach(b => b.onclick = () => editNic(b.dataset));
-  p.querySelectorAll(".del-nic").forEach(b => b.onclick = async () => { const a = ADDED[+b.dataset.ai]; if (await modal("Remove this line?", `${a.Customer} (${a.Carrier}) will be taken off the list.`, [["Cancel", false], ["Remove", true, "danger"]])) { ADDED.splice(+b.dataset.ai, 1); persist(); render(); } });
+  p.querySelectorAll(".del-nic").forEach(b => b.onclick = async () => { const a = ADDED[+b.dataset.ai]; if (await modal("Delete this customer?", `${a.Customer} (${a.Carrier}) will be taken off the Not found in CRM list.\n\nCtrl+Z or Undo brings it back.`, [["Cancel", false], ["Delete", true, "danger"]])) { ADDED.splice(+b.dataset.ai, 1); persist(); render(); $("status").textContent = `${a.Customer} deleted (Ctrl+Z to undo).`; } });
+  // a customer the page found on a portal: kept as "deleted" so it doesn't come back the next time the portal files are checked
+  p.querySelectorAll(".del-nicm").forEach(b => b.onclick = async () => { const r = notInCrmRows().find(x => x.Key === b.dataset.k); if (!r) return;
+    if (!await modal("Delete this customer?", `${r.Customer} (${r.Carrier}, ${r.OrigAgent}) will be taken off the Not found in CRM list and the Missing history, and won't come back for this portal file.\n\nCtrl+Z or Undo brings it back.`, [["Cancel", false], ["Delete", true, "danger"]])) return;
+    const m = r.I >= 0 ? MISS[r.I] : null, today = todayIso();
+    if (m) { m.State = "Deleted"; m.DeletedOn = today; } else MISS.push({ Type: "Missing from the CRM", Carrier: r.Carrier, Customer: r.Customer, Policy: "", Agent: r.OrigAgent, Found: r.Found || today, State: "Deleted", DeletedOn: today });
+    persist(); render(); $("status").textContent = `${r.Customer} deleted (Ctrl+Z to undo).`; });
   p.querySelectorAll("input[data-ai]").forEach(cb => cb.onchange = () => { ADDED[+cb.dataset.ai].Done = cb.checked; persist(); render(); });
   p.querySelectorAll("input[data-i]").forEach(cb => cb.onchange = () => { const m = MISS[cb.dataset.i]; m.State = cb.checked ? "Seen" : "Open"; m.SeenOn = cb.checked ? todayIso() : ""; persist(); render(); });
 }
@@ -1096,23 +1103,64 @@ $("openSettings").onclick = async () => {
   <div class="settings-grid"><div><div class="note">Paid through American Health Solutions (Yes / American Health Solutions)</div><textarea id="sAis"></textarea></div><div><div class="note">Paid by the carrier - Summit (N/A / carrier)</div><textarea id="sSum"></textarea></div></div>
   <div class="note">One agent name per line.</div>
   <div style="margin-top:12px">Ignore portal exports older than <input type="number" id="sAge" min="0" max="60" style="width:70px"> days</div>
+  <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="note" style="margin-bottom:6px">Backup - everything this page remembers (saved CRM files, missing lists, Agent of Record history, settings) in one file.</div><button class="btn" id="sBackup" type="button">Download a backup</button> <button class="btn" id="sRestore" type="button">Restore from a backup</button></div>
   <div style="margin-top:12px"><button class="link" id="sWipe">Clear everything this page remembers</button></div>`;
   const draft = JSON.parse(JSON.stringify(S.rules)); let cur = "Aetna";
   const lines = t => [...new Map(t.split("\n").map(x => x.trim()).filter(Boolean).map(x => [x.toLowerCase(), x])).values()];
   const show = () => { w.querySelector("#sAis").value = draft[cur].AIS.join("\n"); w.querySelector("#sSum").value = draft[cur].Summit.join("\n"); };
   const keep = () => { draft[cur] = { AIS: lines(w.querySelector("#sAis").value), Summit: lines(w.querySelector("#sSum").value) }; };
   w.querySelector("#sCar").onchange = e => { keep(); cur = e.target.value; show(); }; show(); w.querySelector("#sAge").value = S.maxAge;
+  w.querySelector("#sBackup").onclick = downloadBackup; w.querySelector("#sRestore").onclick = pickBackup;
   w.querySelector("#sWipe").onclick = () => { if (confirmWipe()) location.reload(); };
   if (await modal("Settings", "Who pays for each agent's sales, and which exports are too old to use. Saved in this browser.", [["Cancel", false], ["Save", true, "primary"]], w)) {
     keep(); S.rules = draft; S.maxAge = Math.max(0, Math.min(60, Number(w.querySelector("#sAge").value) || 0)); persist(); render();
   }
 };
+// ---------- backup / restore, and moving everything to the new address ----------
+const NEW_HOME = "https://summithealthmapd.github.io/mapd-review/", NEW_ORIGIN = "https://summithealthmapd.github.io", OLD_ORIGIN = "https://joemelmorales.github.io";
+function backupData() { const o = {}; for (const k of Object.keys(localStorage)) if (k.startsWith("smr_")) o[k] = localStorage.getItem(k); return { app: "MAPD Review", version: APP_VERSION, saved: new Date().toISOString(), data: o }; }
+function restoreData(b) {
+  if (!b || b.app !== "MAPD Review" || !b.data || typeof b.data !== "object") throw new Error("This is not a MAPD Review backup file.");
+  const old = backupData().data;
+  try { for (const k of Object.keys(old)) localStorage.removeItem(k); for (const [k, v] of Object.entries(b.data)) if (k.startsWith("smr_") && typeof v === "string") localStorage.setItem(k, v); }
+  catch (e) { for (const k of Object.keys(localStorage)) if (k.startsWith("smr_")) localStorage.removeItem(k); for (const [k, v] of Object.entries(old)) localStorage.setItem(k, v); throw new Error("The browser had no room for it - nothing was changed."); }
+}
+function downloadBackup() { const b = backupData(), n = Object.keys(b.data).length; downloadBlob(`MAPD Review backup ${fmtDate(todayIso()).replace(/\//g, ".")}.json`, JSON.stringify(b), "application/json"); $("status").textContent = `Backup saved (${n} parts). Keep the file - Restore from a backup puts everything back.`; }
+function pickBackup() {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".json,application/json";
+  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { const b = JSON.parse(await f.text()); if (!confirm(`Restore the backup from ${b.saved ? new Date(b.saved).toLocaleString() : "this file"}?\n\nWhat this page remembers now will be replaced by the backup.`)) return; restoreData(b); location.reload(); } catch (e) { alert("Couldn't restore: " + e.message); } };
+  inp.click();
+}
+// old address: a banner with one button that opens the new address and hands it everything this browser remembers
+const MOVE_READY = false;   // turned on once the new address is published
+if (MOVE_READY && location.origin === OLD_ORIGIN) {
+  const bn = document.createElement("div"); bn.className = "moved";
+  bn.innerHTML = `<b>This page has a new address:</b> <a href="${NEW_HOME}">summithealthmapd.github.io/mapd-review</a><span class="muted"> - click the button once to take your saved files and history with you, then use the new address.</span><button class="btn primary" id="moveBtn" type="button">Move my data to the new address</button>`;
+  document.body.insertBefore(bn, document.querySelector("header"));
+  let win = null;
+  $("moveBtn").onclick = () => { win = window.open(NEW_HOME + "#move", "_blank"); if (!win) $("status").textContent = "The browser blocked the new tab - allow pop-ups for this page, or use Settings > Download a backup."; };
+  window.addEventListener("message", e => {
+    if (e.origin !== NEW_ORIGIN || !win || e.source !== win) return;
+    if (e.data === "mapd-ready") win.postMessage({ type: "mapd-move", backup: backupData() }, NEW_ORIGIN);
+    else if (e.data === "mapd-done") { bn.innerHTML = `<b>Done - your data is at the new address.</b> <a href="${NEW_HOME}">summithealthmapd.github.io/mapd-review</a><span class="muted"> - please use that link from now on and update your bookmark.</span>`; }
+  });
+}
+// new address, opened by the button above: take the data from the old address
+if (location.origin === NEW_ORIGIN && location.hash === "#move" && window.opener) {
+  window.addEventListener("message", e => {
+    if (e.origin !== OLD_ORIGIN || !e.data || e.data.type !== "mapd-move") return;
+    const has = Object.keys(localStorage).some(k => k.startsWith("smr_") && k !== "smr_settings" && !/^(\[\]|\{\}|null|"")?$/.test(localStorage.getItem(k) || ""));
+    if (has && !confirm("This new address already has saved data.\n\nReplace it with the data from the old address?")) return;
+    try { restoreData(e.data.backup); e.source.postMessage("mapd-done", OLD_ORIGIN); location.replace(location.pathname); } catch (err) { alert("Couldn't move the data: " + err.message); }
+  });
+  window.opener.postMessage("mapd-ready", OLD_ORIGIN);
+}
 function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, portal exports, missing lists, Agent of Record log and settings this page remembers? Your files on the computer are not touched.")) return false; try { Object.keys(localStorage).filter(k => k.startsWith("smr_")).forEach(k => localStorage.removeItem(k)); } catch { } return true; }
 
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "6.2";
+const APP_VERSION = "6.4";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
