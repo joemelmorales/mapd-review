@@ -41,6 +41,8 @@ h2{font-size:15px;margin:0 0 4px;font-weight:600}
 header .gear{margin-left:6px}
 #dateSel{padding:5px 8px;font-size:13px}
 .th-filter{font:inherit;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500;padding:2px 4px;margin-left:4px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:#fff}
+.saved{margin-top:10px;font-size:13px}.saved summary{cursor:pointer;color:var(--muted);padding:4px 0}.saved-list{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.saved-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}.saved-row.on{border-color:var(--green);background:var(--green-soft)}.saved-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chip{background:var(--grey-soft);border-radius:14px;padding:3px 10px;font-size:12px}
 .chip.ok{background:var(--green-soft);color:var(--green);display:inline-flex;align-items:center;gap:4px}
@@ -135,7 +137,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 5.1 &middot; Dec 2, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 5.2 &middot; Dec 2, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -158,7 +160,28 @@ for (const c of CARRIERS) if (!S.rules[c]) S.rules[c] = DEFAULT_RULES[c];
 let BOOK = load("book", []), CRM = load("crm", {}), AIDS = load("agentids", []), AOR = load("aor", []), MISS = load("missing", []), SEEN = load("seen", {}), OVR = load("aorfix", {}), MAN = load("manual", {}), NIC = load("nicedit", {}), ADDED = load("nicadd", []), FIXD = load("aordone", {});
 const ovKey = (c, pol) => c + "|" + pol;
 const fmtD = d => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ""); return m ? `${m[2]}/${m[3]}/${m[1]}` : (d || ""); };
-const persist = () => { if (typeof beforeSave === "function") beforeSave(); save("aordone", FIXD); save("manual", MAN); save("nicedit", NIC); save("nicadd", ADDED); save("aorfix", OVR); save("seen", SEEN); save("settings", S); save("book", BOOK); save("crm", CRM); save("agentids", AIDS); save("aor", AOR); save("missing", MISS); };
+// every CRM file ever imported, one entry per carrier and file: { id, carrier, name, loaded, at, grid, agentTotals, noPortal, from, to, count }
+let LIB = load("crmlib", []);
+const crmDays = (grid, c) => { const d = []; for (let r = 1; r < grid.length; r++) if (str(grid[r][6]) === CARTXT[c]) { const x = iso(grid[r][1]); if (/^\d{4}-/.test(x)) d.push(x); } d.sort(); return { from: d[0] || "", to: d[d.length - 1] || "", count: d.length }; };
+// keep the saved entry of each open CRM file in step with what the user changed on it
+function syncLib() { for (const c of CARRIERS) { const cf = CRM[c]; if (!cf || !cf.grid) continue; let e = cf.libId && LIB.find(x => x.id === cf.libId); if (!e) { e = { id: "crm" + Date.now() + Math.random().toString(36).slice(2, 6), carrier: c, name: cf.name, loaded: cf.loaded, at: Date.now(), grid: cf.grid, agentTotals: cf.agentTotals, ...crmDays(cf.grid, c) }; LIB.push(e); cf.libId = e.id; } e.noPortal = cf.noPortal || []; } }
+// the browser gives a page only a few MB: when it is full, drop the oldest saved CRM file that is not open, then old portal rows
+function trimStorage() {
+  const open = new Set(CARRIERS.map(c => CRM[c] && CRM[c].libId).filter(Boolean));
+  const old = LIB.filter(e => !open.has(e.id)).sort((a, b) => a.at - b.at)[0];
+  if (old) { LIB.splice(LIB.indexOf(old), 1); STORAGE_NOTES.push(`Saved CRM file ${old.name} (${old.carrier}) was removed to make room.`); return true; }
+  const since = isoOf(new Date(Date.now() - 45 * 864e5)), n = BOOK.length; BOOK = BOOK.filter(b => b.ExportDate >= since);
+  if (BOOK.length < n) { STORAGE_NOTES.push(`${n - BOOK.length} portal rows older than 45 days were removed to make room.`); return true; }
+  return false;
+}
+const STORAGE_NOTES = [];
+const persist = () => {
+  if (typeof beforeSave === "function") beforeSave(); syncLib();
+  for (let tries = 0; tries < 200; tries++) {
+    try { save("aordone", FIXD); save("manual", MAN); save("nicedit", NIC); save("nicadd", ADDED); save("aorfix", OVR); save("seen", SEEN); save("settings", S); save("book", BOOK); save("crm", CRM); save("agentids", AIDS); save("aor", AOR); save("missing", MISS); save("crmlib", LIB); return; }
+    catch (e) { if (!trimStorage()) { console.error(e); STORAGE_NOTES.push("The browser's storage for this page is full - some changes could not be saved."); return; } }
+  }
+};
 
 // ======================= helpers =======================
 const pad = n => String(n).padStart(2, "0");
@@ -580,8 +603,10 @@ function agentRows() {
 function render() {
   // step 1
   const crms = CARRIERS.filter(c => CRM[c]);
-  $("crmList").innerHTML = crms.map(c => `<div class="file"><span class="tag2 t-blue">${c}</span><span class="nm" title="${esc(CRM[c].name)}">${esc(CRM[c].name)}</span><span class="muted small">${Object.values(CRM[c].agentTotals || {}).reduce((a, b) => a + b, 0)} customers &middot; ${esc(CRM[c].loaded)}</span><button class="rm" data-c="${c}" title="Remove this ${c} CRM file">Remove</button></div>`).join("");
-  $("crmList").querySelectorAll(".rm").forEach(b => b.onclick = async () => { const c = b.dataset.c; if (await modal(`Remove the ${c} CRM file?`, `${CRM[c].name} will be taken off this page, with its ${c} results. Your file on the computer is not touched, and the portal files stay loaded.`, [["Cancel", false], ["Remove", true, "danger"]])) { delete CRM[c]; delete RESULTS[c]; persist(); render(); $("status").textContent = `${c} CRM file removed.`; } });
+  $("crmList").innerHTML = crms.map(c => `<div class="file"><span class="tag2 t-blue">${c}</span><span class="nm" title="${esc(CRM[c].name)}">${esc(CRM[c].name)}</span><span class="muted small">${Object.values(CRM[c].agentTotals || {}).reduce((a, b) => a + b, 0)} customers &middot; ${esc(CRM[c].loaded)}</span><button class="rm" data-c="${c}" title="Stop working on this ${c} CRM file (it stays in Saved CRM files)">Close</button></div>`).join("") + savedList();
+  $("crmList").querySelectorAll(".rm").forEach(b => b.onclick = async () => { const c = b.dataset.c; { const n = CRM[c].name; persist(); delete CRM[c]; delete RESULTS[c]; persist(); render(); $("status").textContent = `${c} CRM file ${n} closed - it is still in Saved CRM files.`; } });
+  $("crmList").querySelectorAll(".lib-open").forEach(b => b.onclick = () => openSaved(b.dataset.id));
+  $("crmList").querySelectorAll(".lib-del").forEach(b => b.onclick = async () => { const e = LIB.find(x => x.id === b.dataset.id); if (!e) return; if (await modal("Delete this saved CRM file?", `${e.name} (${e.carrier}, ${dayLabel(e)}) will be deleted from this page. Your file on the computer is not touched.`, [["Cancel", false], ["Delete", true, "danger"]])) { LIB.splice(LIB.indexOf(e), 1); if (CRM[e.carrier] && CRM[e.carrier].libId === e.id) { delete CRM[e.carrier]; delete RESULTS[e.carrier]; } persist(); render(); $("status").textContent = `${e.name} deleted from Saved CRM files.`; } });
   // step 2
   const chips = []; for (const c of CARRIERS) for (const a of knownAgents(c)) chips.push(`<span class="chip ok">&#10003; ${esc(a)} &middot; ${c}<button class="x" data-c="${c}" data-a="${esc(a)}" title="Remove ${esc(a)}'s ${c} portal file" aria-label="Remove ${esc(a)}'s ${c} portal file">&times;</button></span>`);
   $("agentChips").innerHTML = chips.length ? chips.join("") : '<span class="muted small">No portal exports yet.</span>';
@@ -611,6 +636,7 @@ function render() {
   const names = { notfilled: "Not filled yet", customers: "Matched", notonportal: "Not found on portal", notincrm: "Not found in CRM", wrong: "Wrong Agent of Record", agents: "Agents" };
   $("tabs").innerHTML = Object.keys(names).map(k => `<button class="tab${k === tab ? " on" : ""}" data-t="${k}">${names[k]}<span class="c">${counts[k]}</span></button>`).join("");
   $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+  if (STORAGE_NOTES.length) { $("status").textContent = STORAGE_NOTES.splice(0).join(" "); }
   renderPanel();
   $("btnResult").disabled = $("btnCsv").disabled = !Object.keys(RESULTS).some(c => shows(c));
   $("btnMissing").disabled = !Object.keys(RESULTS).some(c => shows(c)) && !ADDED.length;
@@ -668,6 +694,21 @@ function renderPanel() {
   p.querySelectorAll(".del-nic").forEach(b => b.onclick = async () => { const a = ADDED[+b.dataset.ai]; if (await modal("Remove this line?", `${a.Customer} (${a.Carrier}) will be taken off the list.`, [["Cancel", false], ["Remove", true, "danger"]])) { ADDED.splice(+b.dataset.ai, 1); persist(); render(); } });
   p.querySelectorAll("input[data-ai]").forEach(cb => cb.onchange = () => { ADDED[+cb.dataset.ai].Done = cb.checked; persist(); render(); });
   p.querySelectorAll("input[data-i]").forEach(cb => cb.onchange = () => { const m = MISS[cb.dataset.i]; m.State = cb.checked ? "Seen" : "Open"; m.SeenOn = cb.checked ? todayIso() : ""; persist(); render(); });
+}
+
+// ---------- saved CRM files ----------
+const dayLabel = e => !e.from ? "no dates" : e.from === e.to ? fmtDate(e.from) : `${fmtDate(e.from)} - ${fmtDate(e.to)}`;
+function savedList() {
+  const list = LIB.filter(e => shows(e.carrier)).sort((a, b) => a.carrier.localeCompare(b.carrier) || (b.to || "").localeCompare(a.to || "") || b.at - a.at);
+  if (!list.length) return "";
+  return `<details class="saved" open><summary>Saved CRM files (${list.length}) - open one to go back to that day</summary><div class="saved-list">` + list.map(e => { const open = CRM[e.carrier] && CRM[e.carrier].libId === e.id;
+    return `<div class="saved-row${open ? " on" : ""}"><span class="tag2 t-blue">${e.carrier}</span><span class="nm" title="${esc(e.name)}"><b>${dayLabel(e)}</b> <span class="muted small">${esc(e.name)} &middot; ${e.count} customers</span></span>${open ? '<span class="tag2 t-green">Working on</span>' : `<button class="link lib-open" data-id="${e.id}">Open</button>`}<button class="link lib-del" data-id="${e.id}" style="color:var(--red)" title="Delete from this page">Delete</button></div>`; }).join("") + "</div></details>";
+}
+function openSaved(id) {
+  const e = LIB.find(x => x.id === id); if (!e) return; const c = e.carrier; persist();
+  const d = new Date(), loaded = `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`; e.at = Date.now();
+  CRM[c] = { libId: e.id, name: e.name, loaded, grid: e.grid, agentTotals: e.agentTotals, noPortal: [...(e.noPortal || [])], stats: {}, agents: [], allAgents: false };
+  recheck(c); persist(); render(); $("status").textContent = `Now working on ${c} ${dayLabel(e)} (${e.name}).`;
 }
 
 // ---------- change the correct Agent of Record by hand ----------
@@ -779,7 +820,13 @@ async function importFiles(files, step) {
     if (crm) {
       if (!Object.keys(crm.crmCarriers).length) { await modal("No Humana, UHC or Aetna customers", `${crm.name} has no customers for these carriers.`, [["OK", 1, "primary"]]); crm = null; }
       else { const d = new Date(); const loaded = `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-        for (const c of Object.keys(crm.crmCarriers)) { CRM[c] = { name: crm.name, loaded, grid: crm.grid, agentTotals: crm.crmAgents[c] || {}, stats: {}, agents: [], allAgents: false }; delete RESULTS[c]; } }
+        for (const c of Object.keys(crm.crmCarriers)) {
+          // same file imported again -> reuse its saved entry (keeps what you did on it); otherwise save it as a new one
+          const same = LIB.find(e => e.carrier === c && e.name === crm.name && JSON.stringify(e.grid) === JSON.stringify(crm.grid));
+          const e = same || { id: "crm" + Date.now() + Math.random().toString(36).slice(2, 6), carrier: c, name: crm.name, grid: crm.grid, agentTotals: crm.crmAgents[c] || {}, noPortal: [], ...crmDays(crm.grid, c) };
+          e.loaded = loaded; e.at = Date.now(); if (!same) LIB.push(e);
+          CRM[c] = { libId: e.id, name: e.name, loaded, grid: e.grid, agentTotals: e.agentTotals, noPortal: [...(e.noPortal || [])], stats: {}, agents: [], allAgents: false }; delete RESULTS[c];
+        } }
     }
     if (exports.length) { importExports(exports).forEach(write); }
     // check every carrier that has a CRM file and was touched now, against every agent whose export is in the list
@@ -851,7 +898,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "5.1";
+const APP_VERSION = "5.2";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
@@ -862,16 +909,16 @@ const APP_VERSION = "5.1";
 })();
 // ---------- undo / redo: a copy of everything the page keeps is taken before each change ----------
 const UNDO = [], REDO = []; let lastSaved = null, restoring = false;
-const snapshot = () => JSON.stringify({ BOOK, CRM, AIDS, AOR, MISS, SEEN, OVR, MAN, NIC, ADDED, FIXD });
+const snapshot = () => JSON.stringify({ BOOK, CRM, AIDS, AOR, MISS, SEEN, OVR, MAN, NIC, ADDED, FIXD, LIB });
 function beforeSave() { if (restoring) return; const now = snapshot(); if (lastSaved !== null && now !== lastSaved) { UNDO.push(lastSaved); if (UNDO.length > 30) UNDO.shift(); REDO.length = 0; } lastSaved = now; }
 function applySnapshot(s) {
-  const o = JSON.parse(s); BOOK = o.BOOK; CRM = o.CRM; AIDS = o.AIDS; AOR = o.AOR; MISS = o.MISS; SEEN = o.SEEN; OVR = o.OVR; MAN = o.MAN; NIC = o.NIC; ADDED = o.ADDED; FIXD = o.FIXD || {};
+  const o = JSON.parse(s); BOOK = o.BOOK; CRM = o.CRM; AIDS = o.AIDS; AOR = o.AOR; MISS = o.MISS; SEEN = o.SEEN; OVR = o.OVR; MAN = o.MAN; NIC = o.NIC; ADDED = o.ADDED; FIXD = o.FIXD || {}; LIB = o.LIB || [];
   for (const c of CARRIERS) delete RESULTS[c]; restore(); restoring = true; persist(); restoring = false; lastSaved = snapshot(); render();
 }
 function undo() { if (!UNDO.length) return; REDO.push(lastSaved); applySnapshot(UNDO.pop()); $("status").textContent = "Undone."; }
 function redo() { if (!REDO.length) return; UNDO.push(lastSaved); applySnapshot(REDO.pop()); $("status").textContent = "Redone."; }
 document.addEventListener("keydown", e => { if (!(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $("modal").classList.contains("on")) return; const k = e.key.toLowerCase(); if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); } });
-tick(); setInterval(tick, 30000); restore(); lastSaved = snapshot(); render();
+tick(); setInterval(tick, 30000); restore(); syncLib(); lastSaved = snapshot(); render();
 window.__test = async (files, step) => { await importFiles(files, step); return $("log").textContent + "\nSTATUS: " + $("status").textContent; };
 window.__state = () => ({ summary: [...document.querySelectorAll("#summary .num")].map(b => b.querySelector(".l").textContent + "=" + b.querySelector(".v").textContent).join(" | "), tabs: [...document.querySelectorAll("#tabs .tab")].map(b => b.textContent).join(" | ") });
 window.__results = () => RESULTS; window.__build = m => buildWorkbook(m); window.__csv = m => csvFromModel(m); window.__setTab = (t, c) => { tab = t; if (c) carrierView = c; render(); return $("panel").innerText.slice(0, 1500); };
