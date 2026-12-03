@@ -231,7 +231,58 @@ header .nav a:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(147,197,253,.
 .marx-sel{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:#fff;min-width:190px}
 .marx-sel.changed{border-color:#93c5fd;background:#eff6ff}
 @media (max-width:760px){header .nav{margin-left:0;order:3}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* ===== v6.9: glass + gradients + motion (UI UX Pro Max glassmorphism rules; 21st.dev-style aurora, number ticker, gradient border) ===== */
+:root{--glass:rgba(255,255,255,.78);--glass-strong:rgba(255,255,255,.88);--glass-line:rgba(255,255,255,.7);--glass-edge:rgba(15,23,42,.07);--blur:16px;
+--muted:#52525b;--grad:linear-gradient(135deg,#4f46e5,#7c3aed);--grad-green:linear-gradient(135deg,#047857,#0f766e);--ease-out:cubic-bezier(.16,1,.3,1);--t-fast:.15s;--t-med:.32s}
+body{background:#f4f6fb}
+/* aurora background behind the glass */
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+  background:radial-gradient(38% 32% at 18% 22%,rgba(99,102,241,.22),transparent 70%),radial-gradient(32% 30% at 82% 14%,rgba(34,211,238,.18),transparent 70%),radial-gradient(36% 34% at 70% 78%,rgba(168,85,247,.16),transparent 70%),radial-gradient(30% 28% at 12% 86%,rgba(16,185,129,.12),transparent 70%);
+  filter:blur(30px);animation:aurora 26s ease-in-out infinite alternate}
+@keyframes aurora{50%{transform:translate3d(3%,-2%,0) scale(1.05)}100%{transform:translate3d(-3%,2%,0) scale(1.02)}}
+/* frosted glass surfaces (text stays on 72-88% white for 4.5:1 contrast) */
+.card,.num,.panel,.saved-row,.file,.pills,.tabs{background:var(--glass);-webkit-backdrop-filter:blur(var(--blur)) saturate(150%);backdrop-filter:blur(var(--blur)) saturate(150%);border-color:var(--glass-edge);box-shadow:0 1px 0 var(--glass-line) inset,0 8px 24px -12px rgba(30,41,59,.18)}
+.panel{background:var(--glass-strong)}
+.tabs{background:rgba(244,244,245,.75)}
+th{background:rgba(250,250,252,.94);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.actions{background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(var(--blur)) saturate(150%);backdrop-filter:blur(var(--blur)) saturate(150%);border-top-color:var(--glass-edge);box-shadow:0 -10px 30px -18px rgba(30,41,59,.25)}
+.box{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-color:var(--glass-line)}
+.drop{background:rgba(255,255,255,.55)}
+.drop:hover,.drop.over{background:rgba(239,246,255,.8)}
+/* header: gradient hairline */
+header{box-shadow:0 1px 0 rgba(255,255,255,.04)}
+header .wrap::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,#6366f1 20%,#22d3ee 50%,#a855f7 80%,transparent);opacity:.8}
+/* gradients on the badges and main buttons */
+.step-n{background:var(--grad);box-shadow:0 4px 12px -4px rgba(79,70,229,.55)}
+.btn.primary{background:var(--grad);border-color:transparent;box-shadow:0 6px 18px -8px rgba(79,70,229,.7)}
+.btn.primary:hover:not(:disabled){background:linear-gradient(135deg,#4338ca,#6d28d9)}
+.btn.green{background:var(--grad-green);border-color:transparent;box-shadow:0 6px 18px -8px rgba(4,120,87,.7)}
+.btn.green:hover:not(:disabled){background:linear-gradient(135deg,#065f46,#115e59)}
+.btn:disabled{box-shadow:none}
+.pill-btn.on,.tab.on .c{background:var(--grad)}
+.tab.on{box-shadow:0 4px 14px -6px rgba(79,70,229,.35),0 1px 2px rgba(0,0,0,.06)}
+/* summary numbers: gradient within each meaning colour (large bold text, 3:1+) */
+.num .v{background-clip:text;-webkit-background-clip:text;color:transparent;font-size:28px}
+.num.g .v{background-image:linear-gradient(135deg,#047857,#059669)}.num.a .v{background-image:linear-gradient(135deg,#b45309,#d97706)}
+.num.r .v{background-image:linear-gradient(135deg,#b91c1c,#dc2626)}.num.p .v{background-image:linear-gradient(135deg,#6d28d9,#7c3aed)}
+.num:not(.g):not(.a):not(.r):not(.p) .v{background-image:linear-gradient(135deg,#18181b,#52525b)}
+.num::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:currentColor;opacity:0;transform:scaleX(.4);transition:opacity var(--t-med) var(--ease-out),transform var(--t-med) var(--ease-out)}
+.num.g{color:#059669}.num.a{color:#d97706}.num.r{color:#dc2626}.num.p{color:#7c3aed}
+.num .l{color:var(--muted)}
+.num:hover::after{opacity:.9;transform:scaleX(1)}
+/* rows */
+tbody tr{transition:background var(--t-fast)}
+tr:hover td{background:rgba(238,242,255,.55)}
+/* motion: first load (stagger 40ms), tab change, modal */
+@keyframes fadeUp{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
+body.intro .steps>.card,body.intro .section-h,body.intro .num,body.intro .bar,body.intro .tabs,body.intro .panel,body.intro #marxView>*{animation:fadeUp .5s var(--ease-out) both}
+body.intro .steps>.card:nth-child(2){animation-delay:.04s}body.intro .section-h{animation-delay:.08s}
+body.intro .num:nth-child(1){animation-delay:.12s}body.intro .num:nth-child(2){animation-delay:.16s}body.intro .num:nth-child(3){animation-delay:.2s}body.intro .num:nth-child(4){animation-delay:.24s}body.intro .num:nth-child(5){animation-delay:.28s}
+body.intro .bar{animation-delay:.3s}body.intro .tabs{animation-delay:.34s}body.intro .panel{animation-delay:.38s}
+.steps{align-items:start}
+.panel.swap>*{animation:fadeUp .24s var(--ease-out) both}
+.modal.on{animation:fadeIn .18s ease-out}@keyframes fadeIn{from{opacity:0}}
+@media (forced-colors:active){.num .v{color:CanvasText;background:none}}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -284,7 +335,7 @@ header .nav a:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(147,197,253,.
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.8 &middot; Dec 3, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.9 &middot; Dec 3, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -811,6 +862,14 @@ function agentRows() {
 // ---------- icons ----------
 const ICON_EDIT = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
 const ICON_DEL = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/><path d="M10 11v6M14 11v6"/></svg>`;
+// ---------- motion helpers ----------
+const CALM = matchMedia("(prefers-reduced-motion: reduce)"), PREV_TILE = {};
+// summary numbers count from the old value to the new one (skipped if the computer asks for less motion)
+function countUp() {
+  $("summary").querySelectorAll(".num").forEach(b => { const t = b.dataset.t, v = b.querySelector(".v"), to = +v.dataset.n, from = PREV_TILE[t] ?? 0; PREV_TILE[t] = to;
+    if (CALM.matches || from === to) return; const t0 = performance.now(), d = 650; v.textContent = from;
+    const step = now => { const k = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - k, 3); v.textContent = Math.round(from + (to - from) * e); if (k < 1 && v.isConnected) requestAnimationFrame(step); else v.textContent = to; }; requestAnimationFrame(step); });
+}
 // ---------- render ----------
 function render() {
   // step 1
@@ -842,9 +901,10 @@ function render() {
   const mCrm = notInCrmRows().filter(r => !r.Done).length, mPortal = v.filter(r => needsPortal(r)).length, wrong = v.filter(r => r.Result === "Wrong Agent of Record" && !FIXD[ovKey(r.Carrier, r.Policy)]).length;
   const nf = notFilledRows(), nfOpen = nf.filter(r => !r.WillFill).length;
   const tiles = [["notfilled", nfOpen, "Not filled yet in the CRM", "a"], ["customers", matched, "Matched", "g"], ["notonportal", mPortal, "In CRM, not found on portal", "r"], ["notincrm", mCrm, "On portal, not found in CRM", "r"], ["wrong", wrong, "Wrong Agent of Record", "p"]];
-  $("summary").innerHTML = tiles.map(([t, n, l, c]) => `<button class="num ${c}" data-t="${t}" aria-label="${n} ${l} - open this list"><div class="v">${n}</div><div class="l">${l}</div></button>`).join("");
+  $("summary").innerHTML = tiles.map(([t, n, l, c]) => `<button class="num ${c}" data-t="${t}" aria-label="${n} ${l} - open this list"><div class="v" data-n="${n}">${n}</div><div class="l">${l}</div></button>`).join("");
   // clicking a number opens its list and brings it into view
-  $("summary").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); $("tabs").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  $("summary").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); $("tabs").scrollIntoView({ behavior: CALM.matches ? "auto" : "smooth", block: "start" }); });
+  countUp();
   // tabs
   const hist = historyRows(), histOpen = hist.filter(h => h.State === "Open").length;
   const counts = { history: histOpen, notfilled: nfOpen, customers: matched, notonportal: mPortal, notincrm: mCrm, wrong, agents: agentRows().length };
@@ -867,6 +927,7 @@ function table(head, rows, explain) {
 }
 function renderPanel() {
   const p = $("panel"), car = carrierView === "All";
+  if (p.dataset.tab !== tab) { p.dataset.tab = tab; p.classList.remove("swap"); void p.offsetWidth; p.classList.add("swap"); }   // soft fade when the list changes
   if (!Object.keys(CRM).length && !["history", "wrong", "notincrm"].includes(tab)) { p.innerHTML = '<div class="empty">Start with step 1: import today\'s CRM file.</div>'; return; }
   if (tab === "customers") {
     const rows = filterRows(viewRows().filter(r => r.Result !== "Not found"), ["Customer", "Agent", "Policy", "Portal", "Status"]).sort((a, b) => (a.Carrier + a.Agent + a.Customer).localeCompare(b.Carrier + b.Agent + b.Customer));
@@ -1288,7 +1349,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "6.8";
+const APP_VERSION = "6.9";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
@@ -1309,9 +1370,10 @@ function undo() { if (!UNDO.length) return; REDO.push(lastSaved); applySnapshot(
 function redo() { if (!REDO.length) return; UNDO.push(lastSaved); applySnapshot(REDO.pop()); $("status").textContent = "Redone."; }
 document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !$("modal").classList.contains("on")) { e.preventDefault(); ($("marxView").hidden ? $("search") : $("marxSearch")).focus(); } });   // "/" jumps to the search box
 document.addEventListener("keydown", e => { if (!(e.ctrlKey || e.metaKey) || !$("marxView").hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $("modal").classList.contains("on")) return; const k = e.key.toLowerCase(); if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); } });
+document.body.classList.add("intro"); setTimeout(() => document.body.classList.remove("intro"), 1400);
 tick(); setInterval(tick, 30000); restore(); syncLib(); lastSaved = snapshot(); render();
 window.__test = async (files, step) => { await importFiles(files, step); return $("log").textContent + "\nSTATUS: " + $("status").textContent; };
-window.__state = () => ({ summary: [...document.querySelectorAll("#summary .num")].map(b => b.querySelector(".l").textContent + "=" + b.querySelector(".v").textContent).join(" | "), tabs: [...document.querySelectorAll("#tabs .tab")].map(b => b.textContent).join(" | ") });
+window.__state = () => ({ summary: [...document.querySelectorAll("#summary .num")].map(b => b.querySelector(".l").textContent + "=" + b.querySelector(".v").dataset.n).join(" | "), tabs: [...document.querySelectorAll("#tabs .tab")].map(b => b.textContent).join(" | ") });
 window.__results = () => RESULTS; window.__build = m => buildWorkbook(m); window.__csv = m => csvFromModel(m); window.__setTab = (t, c) => { tab = t; if (c) carrierView = c; render(); return $("panel").innerText.slice(0, 1500); };
 </script>
 </body>
