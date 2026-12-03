@@ -137,7 +137,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 5.7 &middot; Dec 2, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 5.8 &middot; Dec 2, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -707,10 +707,10 @@ function renderPanel() {
     p.querySelectorAll(".del-miss").forEach(b => b.onclick = async () => { const m = MISS[+b.dataset.i]; if (m && await modal("Remove from the Missing history?", `${m.Customer} (${m.Carrier}) - ${m.Type}.`, [["Cancel", false], ["Remove", true, "danger"]])) { MISS.splice(+b.dataset.i, 1); persist(); render(); } });
   } else if (tab === "notincrm") {
     const rows = filterRows(notInCrmRows(), ["Customer", "Agent", "Status", "Note"]);
-    p.innerHTML = `<div class="explain" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1">On a portal, but not in the CRM - every one the page has found, for every carrier and day, kept until it shows up in a CRM file. Add them to the CRM, then tick Done.</span><button class="btn" id="dlNic">Download this list (Excel)</button><button class="btn" id="addNic">+ Add someone not in the CRM</button></div>` +
+    p.innerHTML = `<div class="explain" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1">On a portal, but not in the CRM - every one the page has found, for every carrier and day, kept until it shows up in a CRM file. Add them to the CRM, then tick Done. Only ticked customers are downloaded.</span><button class="btn" id="dlNic" title="Only the customers you ticked are downloaded">Download ticked (Excel)</button><button class="btn" id="addNic">+ Add someone not in the CRM</button></div>` +
       table(["Done", ...(car ? ["Carrier"] : []), "Customer", "Agent of Record", "Signed", "Effective date", "Carrier Portal Status", "Found", "Note", ""], rows.map(m => `<tr><td>${m.Added ? `<input type="checkbox" data-ai="${m.AI}" ${m.Done ? "checked" : ""}>` : m.I >= 0 ? `<input type="checkbox" data-i="${m.I}" ${m.Done ? "checked" : ""}>` : ""}</td>${car ? `<td>${m.Carrier}</td>` : ""}<td><b>${esc(m.Customer)}</b>${m.Added ? ' <span class="tag2 t-blue">added by you</span>' : m.Edited ? ' <span class="tag2 t-grey">edited</span>' : ""}</td><td>${agentPick(m.Carrier, m.Agent, m.Added ? `data-kind="add" data-ai="${m.AI}"` : `data-kind="nic" data-k="${esc(m.Key)}"`)}</td><td>${fmtDate(m.Signed)}</td><td>${fmtDate(m.Effective)}</td><td>${statusTag(m.Status)}</td><td class="small">${fmtDate(m.Found || "")}</td><td class="small">${esc(m.Note || "")}</td><td style="white-space:nowrap"><button class="link edit-nic" data-k="${esc(m.Key || "")}" data-ai="${m.Added ? m.AI : ""}">Edit</button>${m.Added ? ` &middot; <button class="link del-nic" data-ai="${m.AI}" style="color:var(--red)">Remove</button>` : ""}</td></tr>`), "");
     $("addNic").onclick = () => editNic(null);
-    $("dlNic").onclick = () => exportHistory(rows.map(m => ({ ...m, List: "Not found in CRM", State: m.Done ? "Done" : "Open", Date: m.Signed, PortalStatus: m.Status, PortalRaw: m.PortalRaw || m.PortalStatus, Details: [m.Added ? "Added by you" : m.Edited ? "Edited by you" : "", m.Note || ""].filter(Boolean).join(": ") || m.Details || "", Agent: m.Agent })), "Not found in CRM");
+    $("dlNic").onclick = () => { const ticked = rows.filter(m => m.Done); if (!ticked.length) { $("status").textContent = "Tick the customers you want first - only ticked ones are downloaded."; return; } exportHistory(ticked.map(m => ({ ...m, List: "Not found in CRM", State: m.Done ? "Done" : "Open", Date: m.Signed, PortalStatus: m.Status, PortalRaw: m.PortalRaw || m.PortalStatus, Details: [m.Added ? "Added by you" : m.Edited ? "Edited by you" : "", m.Note || ""].filter(Boolean).join(": ") || m.Details || "", Agent: m.Agent })), "Not found in CRM"); };
   } else if (tab === "notonportal") {
     const rows = filterRows(viewRows().filter(r => needsPortal(r)), ["Customer", "Agent", "Policy"]);
     p.innerHTML = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "Agent of Record", "Date sold", "Effective date", "Carrier Portal Status"], rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${agentPick(r.Carrier, r.Portal || r.Agent, `data-kind="crm" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}" data-base="${esc(r.Agent)}"`)}${same(r.Portal || r.Agent, r.Agent) ? "" : ` <span class="muted small">CRM says ${esc(r.Agent)}</span>`}${knownAgents(r.Carrier).some(a => same(a, r.Agent)) ? "" : ' <span class="tag2 t-grey">no portal file</span>'}</td><td>${fmtDate(r.Sold)}</td><td>${fmtDate(r.Effective)}</td><td><button class="btn set-status" style="padding:4px 10px;font-size:12px" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}">Enter status</button></td></tr>`),
@@ -962,7 +962,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "5.7";
+const APP_VERSION = "5.8";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
