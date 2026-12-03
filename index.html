@@ -213,7 +213,7 @@ td{font-variant-numeric:tabular-nums}
 .actions{position:sticky;bottom:0;z-index:5;margin:14px -12px 0;padding:10px 12px;background:rgba(250,250,250,.92);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-top:1px solid var(--line);border-radius:12px 12px 0 0}
 .actions .dl-h{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-right:2px}
 #status{flex:1 1 260px;min-width:0}
-#status:not(:empty){color:var(--ink);background:#fff;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:8px;padding:6px 10px;animation:pop .2s}
+#marxStatus:not(:empty),#status:not(:empty){color:var(--ink);background:#fff;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:8px;padding:6px 10px;animation:pop .2s}
 .panel{max-height:min(620px,calc(100vh - 230px));min-height:180px}
 @media (max-width:760px){header .date{margin-left:0;text-align:left;flex-basis:100%}.actions{position:static;margin:14px 0 0}.actions .btn{flex:1 1 100%}
   input[type=search]{min-width:0;width:100%}.steps{grid-template-columns:minmax(0,1fr)}.card{min-width:0}.step-h{flex-wrap:wrap;gap:6px}
@@ -224,6 +224,13 @@ td{font-variant-numeric:tabular-nums}
 .icon-btn:hover{background:var(--grey-soft);border-color:var(--line);color:var(--ink)}.icon-btn.del:hover{background:var(--red-soft);border-color:#fecaca;color:var(--red)}
 .icon-btn:focus-visible{outline:none;box-shadow:var(--ring)}.icon-btn:active{transform:scale(.92)}
 .row-acts{white-space:nowrap;text-align:right}.row-acts .icon-btn+.icon-btn{margin-left:2px}
+header .nav{display:flex;gap:2px;margin-left:20px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:3px}
+header .nav a{color:#d4d4d8;text-decoration:none;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:500;transition:background .15s,color .15s}
+header .nav a:hover{color:#fff;background:rgba(255,255,255,.08)}header .nav a[aria-current=page]{background:#fff;color:#09090b}
+header .nav a:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(147,197,253,.6)}
+.marx-sel{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:#fff;min-width:190px}
+.marx-sel.changed{border-color:#93c5fd;background:#eff6ff}
+@media (max-width:760px){header .nav{margin-left:0;order:3}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -231,12 +238,13 @@ td{font-variant-numeric:tabular-nums}
 <a class="skip" href="#results">Skip to the results</a>
 <header><div class="wrap">
   <div><h1>MAPD Review</h1><div class="tag">Daily CRM vs carrier portal check &middot; Humana &middot; UHC &middot; Aetna</div></div>
+  <nav class="nav" aria-label="Pages"><a href="#" id="navMain">MAPD Review</a><a href="#marx" id="navMarx">MARX Check</a></nav>
   <div class="date"><b id="today"></b><span id="clock"></span></div>
   <button class="gear undo" title="Undo the last change (Ctrl+Z)">&#8630; Undo</button><button class="gear redo" title="Redo (Ctrl+Y)">Redo &#8631;</button>
   <button class="gear" id="openSettings" title="Settings">Settings</button>
 </div></header>
 
-<main class="wrap">
+<main class="wrap" id="mainView">
   <!-- the two steps -->
   <section class="steps" aria-label="Import files">
     <div class="card">
@@ -276,7 +284,32 @@ td{font-variant-numeric:tabular-nums}
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.5 &middot; Dec 3, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.6 &middot; Dec 3, 2026</div>
+</main>
+
+<main class="wrap" id="marxView" hidden>
+  <section class="card" style="margin-top:20px">
+    <div class="step-h"><span class="step-n">1</span><h2>Import the MARX file</h2></div>
+    <div class="muted small">The CRM export for the MARX check (.xls, .xlsx or .csv) - one file or several. It is only read, never changed.</div>
+    <div class="drop" id="dropMarx" tabindex="0" role="button" aria-label="Choose MARX files, or drop them here"><b>Choose the MARX file</b> or drop it here</div>
+    <div class="loaded" id="marxFiles"></div>
+  </section>
+  <input type="file" id="fileMarx" accept=".xls,.xlsx,.csv" multiple hidden>
+  <div class="section-h" style="margin-top:22px"><span class="step-n">2</span><h2>Check the MARX status</h2><span class="muted">Change a status where MARX shows something different</span></div>
+  <div class="bar">
+    <div class="pills" id="marxPills" role="group" aria-label="Carrier"></div>
+    <label class="small muted" style="display:flex;align-items:center;gap:6px">Set every policy shown to <select id="marxBulk"></select></label>
+    <button class="btn" id="marxBulkGo" type="button" style="padding:6px 12px;font-size:13px">Apply</button>
+    <input type="search" id="marxSearch" placeholder="Search name, agent, policy #" aria-label="Search the MARX list">
+  </div>
+  <div class="panel" id="marxPanel" style="border-top:1px solid var(--line);border-radius:var(--radius)"></div>
+  <div class="actions" role="region" aria-label="Download">
+    <span class="dl-h">Step 3</span>
+    <button class="btn green" id="marxCsv" type="button" disabled>Export CSV (Comma delimited)</button>
+    <button class="btn" id="marxClear" type="button" disabled>Clear the list</button>
+    <span class="small" id="marxStatus" role="status" aria-live="polite"></span>
+  </div>
+  <div class="privacy">The export keeps only two columns: CRM Policy Number and MARX/Policy Status. Files are read inside this page and never uploaded.</div>
 </main>
 
 <div class="modal" id="modal"><div class="box" role="dialog" aria-modal="true" aria-labelledby="mTitle" aria-describedby="mText"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -1123,6 +1156,91 @@ $("openSettings").onclick = async () => {
     keep(); S.rules = draft; S.maxAge = Math.max(0, Math.min(60, Number(w.querySelector("#sAge").value) || 0)); persist(); render();
   }
 };
+// ======================= MARX Check page =======================
+// import the CRM export for the MARX check, change statuses if needed, export only CRM Policy Number + MARX/Policy Status
+const MARX_ST = ["Future Active", "Active", "Pending", "Future Disenrollment", "Cancelled", "Not on Carrier Portal"];
+let MARX = (() => { try { const o = JSON.parse(localStorage.getItem("smr_marx")); return o && Array.isArray(o.rows) ? o : { files: [], rows: [] }; } catch { return { files: [], rows: [] }; } })();
+let marxCar = "All";
+function saveMarx() { try { localStorage.setItem("smr_marx", JSON.stringify(MARX)); } catch { $("marxStatus").textContent = "The browser is out of room - the list works now but won't be remembered."; } }
+async function readMarx(file) {
+  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true, raw: /\.csv$/i.test(file.name) });
+  for (const sn of wb.SheetNames) {
+    const g = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: "", dateNF: "mm/dd/yyyy" });
+    for (let h = 0; h < Math.min(10, g.length); h++) {
+      const hdr = g[h].map(x => String(x).trim()), col = re => hdr.findIndex(x => re.test(x));
+      let P = col(/^crm policy/i); if (P < 0) P = col(/^policy (number|#)$/i); const M = col(/marx/i);
+      if (P < 0 || M < 0) continue;
+      const C = { Name: col(/^contact name$|^customer/i), Carrier: col(/^carrier$/i), Agent: col(/agent of record/i), Sold: col(/date sold/i), Eff: col(/^effective/i) }, rows = [];
+      for (const r of g.slice(h + 1)) { const pol = String(r[P] ?? "").trim(); if (!pol) continue; const st = String(r[M] ?? "").trim(), row = { Policy: pol, Marx: st, Orig: st, File: file.name }; for (const [k, i] of Object.entries(C)) row[k] = i >= 0 ? String(r[i] ?? "").trim() : ""; rows.push(row); }
+      return rows;
+    }
+  }
+  throw new Error("it has no CRM Policy Number and MARX/Policy Status columns");
+}
+async function importMarx(files) {
+  if (!files.length) return;
+  if (typeof XLSX === "undefined") { $("marxStatus").textContent = "The Excel reader didn't load - check the internet connection and reload the page."; return; }
+  const msg = [];
+  for (const f of files) {
+    try {
+      const rows = await readMarx(f), at = new Map(MARX.rows.map((r, i) => [r.Policy, i])); let again = 0;
+      for (const r of rows) { if (at.has(r.Policy)) { const o = MARX.rows[at.get(r.Policy)], kept = o.Marx !== o.Orig ? o.Marx : r.Marx; Object.assign(o, r, { Marx: kept }); again++; } else { at.set(r.Policy, MARX.rows.length); MARX.rows.push(r); } }
+      MARX.files = MARX.files.filter(x => x.name !== f.name); MARX.files.push({ name: f.name, n: rows.length, at: new Date().toLocaleString([], { month: "2-digit", day: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" }) });
+      msg.push(`${f.name}: ${rows.length} policies` + (again ? ` (${again} were already in the list - your changes kept)` : ""));
+    } catch (e) { msg.push(`${f.name} not used - ${e.message}.`); }
+  }
+  saveMarx(); renderMarx(); $("marxStatus").textContent = msg.join(" | ");
+}
+const marxShown = () => { const q = $("marxSearch").value.trim().toLowerCase(); return MARX.rows.filter(r => (marxCar === "All" || r.Carrier === marxCar) && (!q || [r.Policy, r.Name, r.Agent, r.Marx].some(v => String(v).toLowerCase().includes(q)))); };
+function renderMarx() {
+  $("marxFiles").innerHTML = MARX.files.map(f => `<div class="file"><span class="tag2 t-blue">MARX</span><span class="nm" title="${esc(f.name)}">${esc(f.name)}</span><span class="muted small">${f.n} policies &middot; ${esc(f.at)}</span><button class="icon-btn del marx-rm" data-n="${esc(f.name)}" title="Remove this file" aria-label="Remove ${esc(f.name)}">${ICON_DEL}</button></div>`).join("");
+  $("marxFiles").querySelectorAll(".marx-rm").forEach(b => b.onclick = async () => { const n = b.dataset.n; if (!await modal("Remove this MARX file?", `${n} and its policies will be taken off the list. Your file on the computer is not touched.`, [["Cancel", false], ["Remove", true, "danger"]])) return; MARX.rows = MARX.rows.filter(r => r.File !== n); MARX.files = MARX.files.filter(f => f.name !== n); saveMarx(); renderMarx(); $("marxStatus").textContent = `${n} removed.`; });
+  const cars = [...new Set(MARX.rows.map(r => r.Carrier).filter(Boolean))].sort(); if (marxCar !== "All" && !cars.includes(marxCar)) marxCar = "All";
+  $("marxPills").innerHTML = ["All", ...cars].map(c => `<button class="pill-btn${c === marxCar ? " on" : ""}" data-c="${esc(c)}" aria-pressed="${c === marxCar}">${c === "All" ? "All carriers" : esc(c)}</button>`).join("");
+  $("marxPills").querySelectorAll("button").forEach(b => b.onclick = () => { marxCar = b.dataset.c; renderMarx(); });
+  if (!$("marxBulk").options.length) $("marxBulk").innerHTML = MARX_ST.map(s => `<option>${s}</option>`).join("");
+  const rows = marxShown(), changed = MARX.rows.filter(r => r.Marx !== r.Orig).length, tally = {}; for (const r of rows) tally[r.Marx || "(blank)"] = (tally[r.Marx || "(blank)"] || 0) + 1;
+  const p = $("marxPanel");
+  if (!MARX.rows.length) p.innerHTML = '<div class="empty">Import the MARX file in step 1.</div>';
+  else p.innerHTML = `<div class="explain"><b>${rows.length}</b> of ${MARX.rows.length} policies shown${changed ? ` &middot; <b>${changed}</b> changed by you` : ""} &middot; ${Object.entries(tally).map(([k, v]) => `${esc(k)} <b>${v}</b>`).join(" &middot; ")}</div>` +
+    (rows.length ? `<table><thead><tr><th>CRM Policy #</th><th>Customer</th><th>Carrier</th><th>Agent of Record</th><th>Date sold</th><th>Effective date</th><th>MARX / Policy Status</th></tr></thead><tbody>${rows.map(r => { const opts = [...MARX_ST]; for (const v of [r.Marx, r.Orig]) if (v && !opts.includes(v)) opts.unshift(v); const ch = r.Marx !== r.Orig;
+      return `<tr><td><b>${esc(r.Policy)}</b></td><td>${esc(r.Name)}</td><td>${esc(r.Carrier)}</td><td>${esc(r.Agent)}</td><td>${esc(r.Sold)}</td><td>${esc(r.Eff)}</td><td style="white-space:nowrap"><select class="marx-sel${ch ? " changed" : ""}" data-p="${esc(r.Policy)}" aria-label="MARX status for ${esc(r.Policy)}">${r.Marx ? "" : '<option value="" selected>(blank)</option>'}${opts.map(o => `<option${o === r.Marx ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>${ch ? ` <span class="small muted" title="Status in the file">was ${esc(r.Orig || "blank")}</span> <button class="icon-btn marx-undo" data-p="${esc(r.Policy)}" title="Back to the file's status" aria-label="Back to ${esc(r.Orig || "blank")}">&#8630;</button>` : ""}</td></tr>`; }).join("")}</tbody></table>` : `<div class="empty">Nothing here for this search.</div>`);
+  const find = pol => MARX.rows.find(r => r.Policy === pol);
+  p.querySelectorAll(".marx-sel").forEach(s => s.onchange = () => { const r = find(s.dataset.p); r.Marx = s.value; saveMarx(); renderMarx(); $("marxStatus").textContent = `${r.Policy}: MARX status set to ${r.Marx || "blank"}.`; });
+  p.querySelectorAll(".marx-undo").forEach(b => b.onclick = () => { const r = find(b.dataset.p); r.Marx = r.Orig; saveMarx(); renderMarx(); $("marxStatus").textContent = `${r.Policy}: back to ${r.Orig || "blank"}.`; });
+  $("marxCsv").disabled = $("marxClear").disabled = !MARX.rows.length; $("marxBulkGo").disabled = !rows.length;
+}
+// file name from the Date Sold range, like your earlier ones: "MAPD MARX 12.01.csv" or "MAPD MARX 11.24-11.30.csv"
+function marxFileName() {
+  const ds = MARX.rows.map(r => /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(r.Sold)).filter(Boolean).map(m => `${m[3]}-${pad(+m[1])}-${pad(+m[2])}`).sort();
+  const md = d => d.slice(5).replace("-", "."), a = ds[0], b = ds[ds.length - 1];
+  return `MAPD MARX ${!a ? fmtDate(todayIso()).slice(0, 5).replace("/", ".") : a === b ? md(a) : md(a) + "-" + md(b)}.csv`;
+}
+$("marxCsv").onclick = () => {
+  if (!MARX.rows.length) return;
+  const cell = v => /[",\r\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  // CSV (Comma delimited), like Excel saves it: commas, Windows line ends, no extra marks
+  const text = ["CRM Policy Number,MARX/Policy Status", ...MARX.rows.map(r => cell(r.Policy) + "," + cell(r.Marx))].join("\r\n") + "\r\n", name = marxFileName();
+  downloadBlob(name, text, "text/csv"); $("marxStatus").textContent = `${name} saved - ${MARX.rows.length} policies, 2 columns (CRM Policy Number, MARX/Policy Status).`;
+};
+$("marxBulkGo").onclick = async () => { const rows = marxShown(), v = $("marxBulk").value; if (!rows.length) return; if (!await modal("Change every policy shown?", `${rows.length} polic${rows.length === 1 ? "y" : "ies"} will get MARX status ${v}.`, [["Cancel", false], ["Change them", true, "primary"]])) return; for (const r of rows) r.Marx = v; saveMarx(); renderMarx(); $("marxStatus").textContent = `${rows.length} policies set to ${v}.`; };
+$("marxClear").onclick = async () => { if (!await modal("Clear the MARX list?", `All ${MARX.rows.length} policies and any changes you made will be taken off this page. Export the CSV first if you need it. Your files on the computer are not touched.`, [["Cancel", false], ["Clear", true, "danger"]])) return; MARX = { files: [], rows: [] }; saveMarx(); renderMarx(); $("marxStatus").textContent = "MARX list cleared."; };
+$("marxSearch").oninput = renderMarx;
+{ const z = $("dropMarx"), inp = $("fileMarx");
+  z.onclick = () => inp.click(); z.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inp.click(); } };
+  z.ondragover = e => { e.preventDefault(); z.classList.add("over"); }; z.ondragleave = () => z.classList.remove("over");
+  z.ondrop = e => { e.preventDefault(); z.classList.remove("over"); importMarx([...e.dataTransfer.files]); };
+  inp.onchange = () => { importMarx([...inp.files]); inp.value = ""; }; }
+// which page is showing: MAPD Review (default) or MARX Check (#marx)
+function showView() {
+  const m = location.hash === "#marx"; $("mainView").hidden = m; $("marxView").hidden = !m;
+  $("navMain").setAttribute("aria-current", m ? "false" : "page"); $("navMarx").setAttribute("aria-current", m ? "page" : "false");
+  document.querySelectorAll("header .undo, header .redo").forEach(b => b.hidden = m); document.title = m ? "MARX Check - MAPD Review" : "MAPD Review";
+  if (m) renderMarx();
+}
+window.addEventListener("hashchange", showView); showView();
+window.__marx = () => MARX; window.__marxName = marxFileName;
+
 // ---------- backup / restore, and moving everything to the new address ----------
 const NEW_HOME = "https://summithealthmapd.github.io/mapd-review/", NEW_ORIGIN = "https://summithealthmapd.github.io", OLD_ORIGIN = "https://joemelmorales.github.io";
 function backupData() { const o = {}; for (const k of Object.keys(localStorage)) if (k.startsWith("smr_")) o[k] = localStorage.getItem(k); return { app: "MAPD Review", version: APP_VERSION, saved: new Date().toISOString(), data: o }; }
@@ -1167,13 +1285,13 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "6.5";
+const APP_VERSION = "6.6";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
     const t = await (await fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })).text();
     const m = t.match(/const APP_VERSION = "([\d.]+)"/);
-    if (m && m[1] !== APP_VERSION && !location.search.includes("v=" + m[1])) location.replace(location.pathname + "?v=" + m[1]);
+    if (m && m[1] !== APP_VERSION && !location.search.includes("v=" + m[1])) location.replace(location.pathname + "?v=" + m[1] + location.hash);
   } catch { }
 })();
 // ---------- undo / redo: a copy of everything the page keeps is taken before each change ----------
@@ -1186,8 +1304,8 @@ function applySnapshot(s) {
 }
 function undo() { if (!UNDO.length) return; REDO.push(lastSaved); applySnapshot(UNDO.pop()); $("status").textContent = "Undone."; }
 function redo() { if (!REDO.length) return; UNDO.push(lastSaved); applySnapshot(REDO.pop()); $("status").textContent = "Redone."; }
-document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !$("modal").classList.contains("on")) { e.preventDefault(); $("search").focus(); } });   // "/" jumps to the search box
-document.addEventListener("keydown", e => { if (!(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $("modal").classList.contains("on")) return; const k = e.key.toLowerCase(); if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); } });
+document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !$("modal").classList.contains("on")) { e.preventDefault(); ($("marxView").hidden ? $("search") : $("marxSearch")).focus(); } });   // "/" jumps to the search box
+document.addEventListener("keydown", e => { if (!(e.ctrlKey || e.metaKey) || !$("marxView").hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $("modal").classList.contains("on")) return; const k = e.key.toLowerCase(); if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); } });
 tick(); setInterval(tick, 30000); restore(); syncLib(); lastSaved = snapshot(); render();
 window.__test = async (files, step) => { await importFiles(files, step); return $("log").textContent + "\nSTATUS: " + $("status").textContent; };
 window.__state = () => ({ summary: [...document.querySelectorAll("#summary .num")].map(b => b.querySelector(".l").textContent + "=" + b.querySelector(".v").textContent).join(" | "), tabs: [...document.querySelectorAll("#tabs .tab")].map(b => b.textContent).join(" | ") });
