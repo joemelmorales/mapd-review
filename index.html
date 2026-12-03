@@ -89,6 +89,119 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
 .privacy{font-size:12px;color:var(--muted);margin-top:18px;text-align:center}
 @media (max-width:1000px){.summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.steps{grid-template-columns:1fr}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}input[type=search]{min-width:0;width:100%;margin-left:0}header .tag{display:none}.settings-grid{grid-template-columns:1fr}}
+
+/* ===== Look v6.1: shadcn/ui design system + Uiverse components + Aceternity effects (plain CSS, no frameworks) ===== */
+/* shadcn/ui tokens: zinc neutrals, one radius, soft shadows, focus rings */
+:root{--ink:#09090b;--muted:#71717a;--line:#e4e4e7;--bg:#fafafa;--card:#fff;--grey-soft:#f4f4f5;--navy:#18181b;--blue:#2563eb;--blue-soft:#eff6ff;
+--radius:10px;--ring:0 0 0 3px rgba(37,99,235,.25);--shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04);--shadow-lg:0 12px 32px -8px rgba(0,0,0,.18)}
+body{background:var(--bg);-webkit-font-smoothing:antialiased}
+::selection{background:#dbeafe}
+.card,.num,.panel,.saved-row{box-shadow:var(--shadow-sm)}
+.card{border-radius:var(--radius)}
+h2{letter-spacing:-.01em}
+
+/* Aceternity: dark header with grid background + spotlight glow */
+header{position:relative;overflow:hidden;background:#09090b;border-bottom:1px solid #27272a}
+header::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:32px 32px;-webkit-mask-image:radial-gradient(ellipse 70% 120% at 50% 0%,#000 30%,transparent 75%);mask-image:radial-gradient(ellipse 70% 120% at 50% 0%,#000 30%,transparent 75%);pointer-events:none}
+header::after{content:"";position:absolute;width:620px;height:300px;left:-120px;top:-190px;background:radial-gradient(closest-side,rgba(99,102,241,.38),transparent);filter:blur(10px);pointer-events:none;animation:spot 9s ease-in-out infinite alternate}
+@keyframes spot{to{transform:translateX(min(60vw,700px))}}
+header .wrap{position:relative;z-index:1}
+header h1{background:linear-gradient(180deg,#fff 30%,#a1a1aa);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-.02em;font-size:21px}
+header .tag{color:#a1a1aa}header .date{color:#d4d4d8}
+.gear{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:8px;transition:background .15s,border-color .15s,transform .1s}
+.gear:hover:not(:disabled){background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25)}
+.gear:active:not(:disabled){transform:scale(.97)}
+
+/* Step number badges */
+.step-n{background:#18181b;border-radius:8px;box-shadow:inset 0 -2px 0 rgba(255,255,255,.12)}
+
+/* Uiverse: animated drop zone */
+.drop{border:1.5px dashed #d4d4d8;background:repeating-linear-gradient(135deg,#fff 0 12px,#fafafa 12px 24px);border-radius:var(--radius);transition:border-color .2s,background .2s,transform .15s,box-shadow .2s}
+.drop:hover,.drop.over{border-color:var(--blue);background:var(--blue-soft);box-shadow:var(--ring);transform:translateY(-1px)}
+.drop.over{animation:dash 1s linear infinite}
+@keyframes dash{50%{border-color:#93c5fd}}
+.drop b::before{content:"\2191";display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#18181b;color:#fff;font-size:12px;margin-right:8px;vertical-align:1px;transition:transform .2s}
+.drop:hover b::before{transform:translateY(-2px)}
+.file{background:#fff;border:1px solid var(--line);border-radius:8px}
+
+/* Aceternity: summary cards with hover glow + gradient border */
+.num{position:relative;border-radius:var(--radius);transition:transform .2s,box-shadow .2s,border-color .2s;isolation:isolate}
+.num::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(135deg,#6366f1,#22d3ee,#a855f7);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .25s;pointer-events:none}
+.num:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg);border-color:transparent}
+.num:hover::before{opacity:1}
+.num .v{letter-spacing:-.02em}
+
+/* shadcn/ui: Tabs as a segmented TabsList */
+.tabs{border:1px solid var(--line);border-bottom:0;background:var(--grey-soft);padding:4px;gap:2px;border-radius:var(--radius) var(--radius) 0 0}
+.tab{border:0;border-radius:7px;padding:7px 12px;transition:background .15s,color .15s,box-shadow .15s}
+.tab:hover{color:var(--ink)}
+.tab.on{background:#fff;color:var(--ink);box-shadow:var(--shadow);border-bottom-color:transparent}
+.tab .c{background:#e4e4e7;font-variant-numeric:tabular-nums}.tab.on .c{background:#18181b;color:#fff}
+.panel{border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius)}
+
+/* shadcn/ui: ToggleGroup for carrier pills */
+.pills{background:var(--grey-soft);border:1px solid var(--line);border-radius:999px;padding:3px}
+.pill-btn{border:0;background:transparent;border-radius:999px;transition:background .15s,color .15s}
+.pill-btn:hover{color:var(--ink);background:rgba(0,0,0,.04)}
+.pill-btn.on{background:#18181b;color:#fff;box-shadow:var(--shadow)}
+
+/* shadcn/ui: Inputs */
+input[type=search],input[type=text],input[type=number],select,textarea,.agent-pick,.th-filter{border-color:var(--line);box-shadow:var(--shadow-sm);transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#a1a1aa;box-shadow:var(--ring)}
+input[type=search]{padding-left:32px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m14 14-3.5-3.5'/%3E%3C/svg%3E") no-repeat 10px 50%}
+
+/* Uiverse: Checkbox with animated tick */
+input[type=checkbox]{-webkit-appearance:none;appearance:none;width:17px;height:17px;border:1.5px solid #a1a1aa;border-radius:5px;background:#fff;display:inline-grid;place-content:center;cursor:pointer;vertical-align:-3px;margin:0 4px 0 0;transition:background .15s,border-color .15s,transform .1s}
+input[type=checkbox]::before{content:"";width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) scale(0);margin-top:-2px;transition:transform .15s cubic-bezier(.3,1.6,.6,1)}
+input[type=checkbox]:checked{background:#16a34a;border-color:#16a34a}
+input[type=checkbox]:checked::before{transform:rotate(-45deg) scale(1)}
+input[type=checkbox]:active{transform:scale(.9)}
+input[type=checkbox]:focus-visible{box-shadow:var(--ring)}
+
+/* Tables */
+th{background:#fafafa;color:var(--muted);font-size:11.5px}
+td{border-bottom-color:#f4f4f5}
+tr:hover td{background:#fafafa}
+.explain{background:#fafafa}
+
+/* shadcn/ui: Badges */
+.tag2,.chip{border-radius:999px;font-weight:600}
+.tag2{border:1px solid transparent}
+.t-green{border-color:#bbf7d0}.t-amber{border-color:#fde68a}.t-red{border-color:#fecaca}.t-violet{border-color:#ddd6fe}.t-grey{border-color:#e4e4e7}.t-blue{border-color:#bfdbfe}
+.chip.ok{border:1px solid #bbf7d0}
+
+/* Uiverse: Buttons with lift, press and shine */
+.btn{border-radius:8px;box-shadow:var(--shadow-sm);transition:transform .12s,box-shadow .15s,background .15s,border-color .15s;position:relative;overflow:hidden}
+.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:var(--shadow)}
+.btn:active:not(:disabled){transform:translateY(0) scale(.98)}
+.btn:not(.primary):not(.green):not(.danger):hover:not(:disabled){background:var(--grey-soft)}
+.btn.primary{background:#18181b;border-color:#18181b}
+.btn.primary:hover:not(:disabled){background:#27272a}
+.btn.green{background:#16a34a;border-color:#16a34a}
+.btn.primary::after,.btn.green::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transform:skewX(-20deg);transition:left .6s}
+.btn.primary:hover:not(:disabled)::after,.btn.green:hover:not(:disabled)::after{left:130%}
+.btn:focus-visible,.tab:focus-visible,.pill-btn:focus-visible,.mini:focus-visible,.gear:focus-visible{outline:none;box-shadow:var(--ring)}
+.mini{border-radius:6px;box-shadow:var(--shadow-sm);transition:border-color .15s,color .15s,background .15s}
+.mini:hover:not(:disabled){background:var(--blue-soft)}
+.rm{transition:background .15s,border-color .15s}
+
+/* shadcn/ui: Dialog with blurred backdrop and pop-in */
+.modal{background:rgba(9,9,11,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.box{border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 64px -12px rgba(0,0,0,.35)}
+.modal.on .box{animation:pop .18s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.97)}}
+.box h3{letter-spacing:-.01em}
+
+/* Collapsibles and log */
+details.log summary,.saved summary{transition:color .15s}details.log summary:hover,.saved summary:hover{color:var(--ink)}
+#log{border-radius:var(--radius);background:#fafafa}
+.saved-row{transition:border-color .15s}.saved-row:hover{border-color:#d4d4d8}
+
+/* Scrollbars */
+.panel::-webkit-scrollbar,.saved-list::-webkit-scrollbar,#log::-webkit-scrollbar{width:10px;height:10px}
+.panel::-webkit-scrollbar-thumb,.saved-list::-webkit-scrollbar-thumb,#log::-webkit-scrollbar-thumb{background:#d4d4d8;border-radius:10px;border:3px solid #fff}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -137,7 +250,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.0 &middot; Dec 2, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.1 &middot; Dec 3, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -962,7 +1075,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "6.0";
+const APP_VERSION = "6.1";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
