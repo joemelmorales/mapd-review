@@ -137,7 +137,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 5.8 &middot; Dec 2, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 5.9 &middot; Dec 2, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -608,7 +608,7 @@ function notFilledRows(all) {
 // every customer ever found missing (both lists, every day and CRM file), plus the ones added by hand
 function historyRows() {
   const out = MISS.filter(m => shows(m.Carrier) && onDate(m.Date || "") && !(m.Type === "Missing from the portal" && str(m.CrmStatus))).map(m => ({ ...m, I: MISS.indexOf(m), List: m.Type === "Missing from the CRM" ? "Not found in CRM" : "Not found on portal", State: m.State === "Seen" ? "Done" : m.State }));
-  ADDED.forEach((a, i) => { if (shows(a.Carrier) && onDate(a.Signed)) out.push({ Type: "Missing from the CRM", List: "Not found in CRM", Carrier: a.Carrier, Customer: a.Customer, Agent: a.Agent, Policy: "", Date: a.Signed, Effective: a.Effective, PortalStatus: a.Status, Details: a.Note ? "Added by you: " + a.Note : "Added by you", Found: "", State: a.Done ? "Done" : "Open", AI: i, Added: true }); });
+  ADDED.forEach((a, i) => { if (shows(a.Carrier) && onDate(a.Signed)) out.push({ Type: "Missing from the CRM", List: "Not found in CRM", Carrier: a.Carrier, Customer: a.Customer, Agent: a.Agent, Policy: "", Date: a.Signed, Effective: a.Effective, PortalStatus: a.Status, Details: a.Note ? "Added by you: " + a.Note : "Added by you", Found: a.Found || "", State: a.Done ? "Done" : "Open", AI: i, Added: true }); });
   return out.sort((a, b) => (b.Found || "").localeCompare(a.Found || "") || a.Carrier.localeCompare(b.Carrier) || a.Agent.localeCompare(b.Agent) || a.Customer.localeCompare(b.Customer));
 }
 function missing(type) { return MISS.filter(m => m.Type === type && m.State !== "Resolved" && shows(m.Carrier)); }
@@ -829,7 +829,7 @@ async function editNic(d) {
   if (ok === "undo") delete NIC[d.k];
   else if (row && !added) NIC[d.k] = { Agent: f.get("agent") || (orig && orig.Agent), Status: f.get("st"), Note: f.get("note") };
   else {
-    const e = { Carrier: f.get("car"), Customer: f.get("name").toUpperCase(), Agent: f.get("agent"), Status: f.get("st"), Signed: f.get("signed"), Effective: f.get("eff"), Note: f.get("note"), Done: added ? added.Done : false };
+    const e = { Found: added ? (added.Found || todayIso()) : todayIso(), Carrier: f.get("car"), Customer: f.get("name").toUpperCase(), Agent: f.get("agent"), Status: f.get("st"), Signed: f.get("signed"), Effective: f.get("eff"), Note: f.get("note"), Done: added ? added.Done : false };
     if (!e.Customer) { await modal("Customer name missing", "Type the customer's name, then save again.", [["OK", 1, "primary"]]); return; }
     if (added) ADDED[+d.ai] = e; else ADDED.push(e);
   }
@@ -924,8 +924,8 @@ $("btnMissing").onclick = () => {
 // ---------- Missing history -> Excel, every detail ----------
 function exportHistory(rows, what) {
   if (!rows.length) { $("status").textContent = "Nothing in this list to download."; return; }
-  const H = ["List", "State", "Carrier", "Customer", "Agent of Record", "CRM Policy #", "Date Sold / Signed", "Effective Date", "Carrier Portal Status (CRM)", "Status on the portal", "Portal status (as on the portal)", "Status reason", "Medicare Number", "Member ID", "Application ID", "Date of Birth", "Selling Agent", "Enrollment Agent", "Plan ID / Policy #", "MARX / Policy Status", "Submitted for Payment", "Expected Payment From", "Portal report", "Portal file date", "Found on", "Resolved on", "How it was resolved", "From CRM file", "Details"];
-  const data = rows.map(h => [h.List, h.State, h.Carrier, h.Customer, h.Agent, h.Policy || "", fmtDate(h.Date || ""), fmtDate(h.Effective || ""), h.CrmStatus || "", h.PortalStatus || "", h.PortalRaw || "", h.Reason || "", h.Medicare || "", h.MemberID || "", h.AppID || "", fmtDate(h.DOB || ""), h.Selling || "", h.Enrollment || "", h.PlanId || "", h.Marx || "", h.PaySubmitted || "", h.PayFrom || "", h.Report || "", fmtDate(h.PortalFileDate || ""), fmtDate(h.Found || ""), fmtDate(h.ResolvedOn || ""), h.ResolvedHow || "", h.CrmFile || "", h.Details || ""]);
+  const H = ["List", "State", "Found on", "Carrier", "Customer", "Agent of Record", "CRM Policy #", "Date Sold / Signed", "Effective Date", "Carrier Portal Status (CRM)", "Status on the portal", "Portal status (as on the portal)", "Status reason", "Medicare Number", "Member ID", "Application ID", "Date of Birth", "Selling Agent", "Enrollment Agent", "Plan ID / Policy #", "MARX / Policy Status", "Submitted for Payment", "Expected Payment From", "Portal report", "Portal file date", "Resolved on", "How it was resolved", "From CRM file", "Details"];
+  const data = rows.map(h => [h.List, h.State, fmtDate(h.Found || ""), h.Carrier, h.Customer, h.Agent, h.Policy || "", fmtDate(h.Date || ""), fmtDate(h.Effective || ""), h.CrmStatus || "", h.PortalStatus || "", h.PortalRaw || "", h.Reason || "", h.Medicare || "", h.MemberID || "", h.AppID || "", fmtDate(h.DOB || ""), h.Selling || "", h.Enrollment || "", h.PlanId || "", h.Marx || "", h.PaySubmitted || "", h.PayFrom || "", h.Report || "", fmtDate(h.PortalFileDate || ""), fmtDate(h.ResolvedOn || ""), h.ResolvedHow || "", h.CrmFile || "", h.Details || ""]);
   // then every original column the CRM file or the portal file had, one column each
   const crmKeys = [], portalKeys = []; for (const h of rows) { for (const k of Object.keys(h.CrmColumns || {})) if (!crmKeys.includes(k)) crmKeys.push(k); for (const k of Object.keys(h.PortalColumns || {})) if (!portalKeys.includes(k)) portalKeys.push(k); }
   const fmtV = v => /^\d{4}-\d\d-\d\d$/.test(v || "") ? fmtDate(v) : (v ?? "");
@@ -962,7 +962,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "5.8";
+const APP_VERSION = "5.9";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
