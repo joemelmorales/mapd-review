@@ -137,7 +137,7 @@ details.log{margin-top:14px}details.log summary{cursor:pointer;color:var(--muted
     <span class="muted small" id="status"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 5.2 &middot; Dec 2, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 5.3 &middot; Dec 2, 2026</div>
 </div>
 
 <div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
@@ -151,12 +151,16 @@ const save = (k, v) => localStorage.setItem(K(k), JSON.stringify(v));
 const CARRIERS = ["Aetna", "Humana", "UHC"];
 const CARTXT = { Humana: "Humana", UHC: "United Health Care", Aetna: "Aetna" };
 const DEFAULT_RULES = {
-  Humana: { AIS: ["Kathryn Porter","Katelyn Geoghegan","Jake Bulanchuk","Joseph Gordon","Candice Robinson","Tammera Weyland"], Summit: [] },
+  Humana: { AIS: ["Kathryn Porter","Katelyn Geoghegan","Jake Bulanchuk","Joseph Gordon","Candice Robinson","Tammera Weyland"], Summit: ["Willie Henderson"] },
   UHC: { AIS: ["Chasity Parson","Candice Robinson","Dejasa Winston","Jonathan Brito Romero","Joseph Gordon","Kathryn Porter","Sebastian Ditucci","Amanda Parmigiani","Izell Brock","Jake Bulanchuk","Kaitlyn Molloy","Katelyn Geoghegan","Van Erick Pena","Tammera Weyland"], Summit: ["Christian Leon","David Innes","Nick Pezzotti","Willie Henderson"] },
   Aetna: { AIS: ["Amanda Parmigiani","Brittany Wells","Candice Robinson","David Innes","Dejasa Winston","Izell Brock","Jake Bulanchuk","Jeremyah Williams","Jonathan Brito Romero","Joseph Gordon","Kaitlyn Molloy","Katelyn Geoghegan","Kathryn Porter","Sebastian Ditucci","Tammera Weyland","Van Erick Pena","Willie Henderson"], Summit: ["Christian Leon","David Kieffer","Nick Pezzotti"] }
 };
 let S = load("settings", null) || { maxAge: 3, work: "All carriers", rules: DEFAULT_RULES };
 for (const c of CARRIERS) if (!S.rules[c]) S.rules[c] = DEFAULT_RULES[c];
+// payment rules the user gave later: added once to settings already saved in a browser
+const RULE_UPDATES = [["2026-12-03 willie humana", "Humana", "Willie Henderson", "Summit"]];
+S.ruleUpdates ||= [];
+for (const [id, c, agent, to] of RULE_UPDATES) { if (S.ruleUpdates.includes(id)) continue; const r = S.rules[c]; for (const k of ["AIS", "Summit"]) r[k] = (r[k] || []).filter(a => a.toLowerCase() !== agent.toLowerCase()); r[to].push(agent); S.ruleUpdates.push(id); }
 let BOOK = load("book", []), CRM = load("crm", {}), AIDS = load("agentids", []), AOR = load("aor", []), MISS = load("missing", []), SEEN = load("seen", {}), OVR = load("aorfix", {}), MAN = load("manual", {}), NIC = load("nicedit", {}), ADDED = load("nicadd", []), FIXD = load("aordone", {});
 const ovKey = (c, pol) => c + "|" + pol;
 const fmtD = d => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ""); return m ? `${m[2]}/${m[3]}/${m[1]}` : (d || ""); };
@@ -898,7 +902,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "5.2";
+const APP_VERSION = "5.3";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
