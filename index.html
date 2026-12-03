@@ -201,10 +201,29 @@ details.log summary,.saved summary{transition:color .15s}details.log summary:hov
 .panel::-webkit-scrollbar,.saved-list::-webkit-scrollbar,#log::-webkit-scrollbar{width:10px;height:10px}
 .panel::-webkit-scrollbar-thumb,.saved-list::-webkit-scrollbar-thumb,#log::-webkit-scrollbar-thumb{background:#d4d4d8;border-radius:10px;border:3px solid #fff}
 
+/* ===== v6.2: organised layout + accessibility ===== */
+.skip{position:absolute;left:12px;top:-60px;z-index:50;background:#18181b;color:#fff;padding:8px 14px;border-radius:8px;text-decoration:none;font-weight:600}.skip:focus{top:12px}
+header .wrap{flex-wrap:wrap}
+.section-h{display:flex;align-items:center;gap:0;margin:6px 0 12px}.section-h h2{margin:0}.section-h .muted{margin-left:10px;font-size:12px}
+.link:focus-visible,.rm:focus-visible,.chip .x:focus-visible,.num:focus-visible,.drop:focus-visible,summary:focus-visible,.agent-pick:focus-visible{outline:none;box-shadow:var(--ring);border-radius:6px}
+.link:hover{text-decoration:underline}
+input[type=search]{min-width:300px}
+td{font-variant-numeric:tabular-nums}
+/* downloads bar always visible at the bottom of the screen, with the latest message */
+.actions{position:sticky;bottom:0;z-index:5;margin:14px -12px 0;padding:10px 12px;background:rgba(250,250,250,.92);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-top:1px solid var(--line);border-radius:12px 12px 0 0}
+.actions .dl-h{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-right:2px}
+#status{flex:1 1 260px;min-width:0}
+#status:not(:empty){color:var(--ink);background:#fff;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:8px;padding:6px 10px;animation:pop .2s}
+.panel{max-height:min(620px,calc(100vh - 230px));min-height:180px}
+@media (max-width:760px){header .date{margin-left:0;text-align:left;flex-basis:100%}.actions{position:static;margin:14px 0 0}.actions .btn{flex:1 1 100%}
+  input[type=search]{min-width:0;width:100%}.steps{grid-template-columns:minmax(0,1fr)}.card{min-width:0}.step-h{flex-wrap:wrap;gap:6px}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tab{white-space:nowrap;flex:0 0 auto}.bar>label{flex:1}}
+@media (forced-colors:active){header h1{color:CanvasText;background:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<a class="skip" href="#results">Skip to the results</a>
 <header><div class="wrap">
   <div><h1>MAPD Review</h1><div class="tag">Daily CRM vs carrier portal check &middot; Humana &middot; UHC &middot; Aetna</div></div>
   <div class="date"><b id="today"></b><span id="clock"></span></div>
@@ -212,48 +231,50 @@ details.log summary,.saved summary{transition:color .15s}details.log summary:hov
   <button class="gear" id="openSettings" title="Settings">Settings</button>
 </div></header>
 
-<div class="wrap">
+<main class="wrap">
   <!-- the two steps -->
-  <section class="steps">
+  <section class="steps" aria-label="Import files">
     <div class="card">
       <div class="step-h"><span class="step-n">1</span><h2>Import today's CRM file</h2><span class="ur"><button class="mini undo" title="Undo the last change (Ctrl+Z)">&#8630; Undo</button><button class="mini redo" title="Redo (Ctrl+Y)">Redo &#8631;</button></span></div>
       <div class="muted small">The CRM MAPD Review export. It is only read - never changed.</div>
-      <div class="drop" id="dropCrm" tabindex="0"><b>Choose the CRM file</b> or drop it here</div>
+      <div class="drop" id="dropCrm" tabindex="0" role="button" aria-label="Choose the CRM file, or drop it here"><b>Choose the CRM file</b> or drop it here</div>
       <div class="loaded" id="crmList"></div>
     </div>
     <div class="card">
       <div class="step-h"><span class="step-n">2</span><h2>Import the agents' portal exports</h2><span class="ur"><button class="mini undo" title="Undo the last change (Ctrl+Z)">&#8630; Undo</button><button class="mini redo" title="Redo (Ctrl+Y)">Redo &#8631;</button></span></div>
       <div class="muted small">One agent or several at once. Aetna: add both the Approved and the Pending report.</div>
-      <div class="drop" id="dropPortal" tabindex="0"><b>Choose portal exports</b> or drop them here</div>
-      <div class="chips" id="agentChips"></div>
+      <div class="drop" id="dropPortal" tabindex="0" role="button" aria-label="Choose portal exports, or drop them here"><b>Choose portal exports</b> or drop them here</div>
+      <div class="chips" id="agentChips" aria-label="Portal files imported"></div>
     </div>
   </section>
   <input type="file" id="fileCrm" accept=".xls,.xlsx,.csv" hidden>
   <input type="file" id="filePortal" accept=".xls,.xlsx,.csv" multiple hidden>
 
-  <!-- summary -->
-  <section class="summary" id="summary"></section>
+  <!-- step 3 -->
+  <div class="section-h" id="results" tabindex="-1"><span class="step-n">3</span><h2>Review the results</h2><span class="muted">Click a number to open its list</span></div>
+  <section class="summary" id="summary" aria-label="Totals"></section>
 
   <!-- results -->
   <div class="bar">
-    <div class="pills" id="carrierPills"></div>
+    <div class="pills" id="carrierPills" role="group" aria-label="Carrier"></div>
     <label class="small muted" style="display:flex;align-items:center;gap:6px">Date sold <select id="dateSel"></select></label>
-    <input type="search" id="search" placeholder="Search name, agent or policy #">
+    <input type="search" id="search" placeholder="Search name, agent, policy #" aria-label="Search by customer name, agent or policy number" title="Search (shortcut: /)">
   </div>
-  <nav class="tabs" id="tabs"></nav>
-  <div class="panel" id="panel"></div>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Lists"></div>
+  <div class="panel" id="panel" role="tabpanel" tabindex="0"></div>
 
-  <div class="actions">
+  <div class="actions" role="region" aria-label="Downloads">
+    <span class="dl-h">Download</span>
     <button class="btn primary" id="btnResult" disabled>Download result file (Excel)</button>
     <button class="btn green" id="btnCsv" disabled>Export CSV for CRM import</button>
     <button class="btn" id="btnMissing" disabled>Download missing lists (Excel)</button>
-    <span class="muted small" id="status"></span>
+    <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.1 &middot; Dec 3, 2026</div>
-</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 6.2 &middot; Dec 3, 2026</div>
+</main>
 
-<div class="modal" id="modal"><div class="box"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
+<div class="modal" id="modal"><div class="box" role="dialog" aria-modal="true" aria-labelledby="mTitle" aria-describedby="mText"><h3 id="mTitle"></h3><p id="mText"></p><div id="mExtra"></div><div class="row" id="mBtns"></div></div></div>
 
 <script>
 "use strict";
@@ -656,8 +677,18 @@ function modal(title, text, buttons, extra) {
   return new Promise(res => {
     $("mTitle").textContent = title; $("mText").textContent = text || ""; $("mExtra").innerHTML = ""; if (extra) $("mExtra").appendChild(extra);
     $("mBtns").innerHTML = "";
-    for (const [label, val, cls] of buttons) { const b = document.createElement("button"); b.className = "btn " + (cls || ""); b.textContent = label; b.onclick = () => { $("modal").classList.remove("on"); res(val); }; $("mBtns").appendChild(b); }
-    $("modal").classList.add("on");
+    const back = document.activeElement, md = $("modal");
+    const close = val => { md.classList.remove("on"); md.onkeydown = null; if (back && back.isConnected && back.focus) back.focus(); res(val); };
+    for (const [label, val, cls] of buttons) { const b = document.createElement("button"); b.type = "button"; b.className = "btn " + (cls || ""); b.textContent = label; b.onclick = () => close(val); $("mBtns").appendChild(b); }
+    md.classList.add("on");
+    const btns = [...$("mBtns").children], main = btns.find(b => b.classList.contains("primary")) || btns[btns.length - 1];
+    // keyboard: Escape = the first (safe) button, Enter in a text box = the main button, Tab stays inside the window
+    md.onkeydown = e => {
+      if (e.key === "Escape") { e.preventDefault(); btns[0].click(); }
+      else if (e.key === "Enter" && e.target.tagName === "INPUT" && main) { e.preventDefault(); main.click(); }
+      else if (e.key === "Tab") { const f = [...md.querySelectorAll("button,input,select,textarea,a[href]")].filter(x => !x.disabled && x.offsetParent !== null); if (!f.length) return; const first = f[0], last = f[f.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }
+    };
+    setTimeout(() => { if (!md.contains(document.activeElement)) (md.querySelector("#mExtra input,#mExtra select,#mExtra textarea") || main || btns[0]).focus(); }, 60);
   });
 }
 // Which agent's portal is a file from? Look its customers up in the CRM and take the Agent of Record most of them have.
@@ -745,6 +776,7 @@ function render() {
   const crms = CARRIERS.filter(c => CRM[c]);
   $("crmList").innerHTML = crms.map(c => `<div class="file"><span class="tag2 t-blue">${c}</span><span class="nm" title="${esc(CRM[c].name)}">${esc(CRM[c].name)}</span><span class="muted small">${Object.values(CRM[c].agentTotals || {}).reduce((a, b) => a + b, 0)} customers &middot; ${esc(CRM[c].loaded)}</span><button class="rm" data-c="${c}" title="Stop working on this ${c} CRM file (it stays in Saved CRM files)">Close</button></div>`).join("") + savedList();
   $("crmList").querySelectorAll(".rm").forEach(b => b.onclick = async () => { const c = b.dataset.c; { const n = CRM[c].name; persist(); delete CRM[c]; delete RESULTS[c]; persist(); render(); $("status").textContent = `${c} CRM file ${n} closed - it is still in Saved CRM files.`; } });
+  const sv = $("crmList").querySelector("details.saved"); if (sv) sv.ontoggle = () => { savedOpen = sv.open; };
   $("crmList").querySelectorAll(".lib-open").forEach(b => b.onclick = () => openSaved(b.dataset.id));
   $("crmList").querySelectorAll(".lib-del").forEach(b => b.onclick = async () => { const e = LIB.find(x => x.id === b.dataset.id); if (!e) return; if (await modal("Delete this saved CRM file?", `${e.name} (${e.carrier}, ${dayLabel(e)}) will be deleted from this page. Your file on the computer is not touched.`, [["Cancel", false], ["Delete", true, "danger"]])) { LIB.splice(LIB.indexOf(e), 1); if (CRM[e.carrier] && CRM[e.carrier].libId === e.id) { delete CRM[e.carrier]; delete RESULTS[e.carrier]; } persist(); render(); $("status").textContent = `${e.name} deleted from Saved CRM files.`; } });
   // step 2
@@ -758,7 +790,7 @@ function render() {
     persist(); render(); $("status").textContent = `${a}'s ${c} portal file removed.`;
   });
   // carrier pills
-  $("carrierPills").innerHTML = ["All", ...CARRIERS].map(c => `<button class="pill-btn${c === carrierView ? " on" : ""}" data-c="${c}">${c === "All" ? "All carriers" : c}</button>`).join("");
+  $("carrierPills").innerHTML = ["All", ...CARRIERS].map(c => `<button class="pill-btn${c === carrierView ? " on" : ""}" data-c="${c}" aria-pressed="${c === carrierView}">${c === "All" ? "All carriers" : c}</button>`).join("");
   $("carrierPills").querySelectorAll("button").forEach(b => b.onclick = () => { carrierView = b.dataset.c; render(); });
   const ds = allDates(); if (dateView !== "All" && !ds.includes(dateView)) dateView = "All";
   $("dateSel").innerHTML = `<option value="All">All dates</option>` + ds.map(d => `<option value="${d}"${d === dateView ? " selected" : ""}>${fmtDate(d)}</option>`).join("");
@@ -769,14 +801,18 @@ function render() {
   const mCrm = notInCrmRows().filter(r => !r.Done).length, mPortal = v.filter(r => needsPortal(r)).length, wrong = v.filter(r => r.Result === "Wrong Agent of Record" && !FIXD[ovKey(r.Carrier, r.Policy)]).length;
   const nf = notFilledRows(), nfOpen = nf.filter(r => !r.WillFill).length;
   const tiles = [["notfilled", nfOpen, "Not filled yet in the CRM", "a"], ["customers", matched, "Matched", "g"], ["notonportal", mPortal, "In CRM, not found on portal", "r"], ["notincrm", mCrm, "On portal, not found in CRM", "r"], ["wrong", wrong, "Wrong Agent of Record", "p"]];
-  $("summary").innerHTML = tiles.map(([t, n, l, c]) => `<button class="num ${c}" data-t="${t}"><div class="v">${n}</div><div class="l">${l}</div></button>`).join("");
-  $("summary").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+  $("summary").innerHTML = tiles.map(([t, n, l, c]) => `<button class="num ${c}" data-t="${t}" aria-label="${n} ${l} - open this list"><div class="v">${n}</div><div class="l">${l}</div></button>`).join("");
+  // clicking a number opens its list and brings it into view
+  $("summary").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); $("tabs").scrollIntoView({ behavior: "smooth", block: "start" }); });
   // tabs
   const hist = historyRows(), histOpen = hist.filter(h => h.State === "Open").length;
   const counts = { history: histOpen, notfilled: nfOpen, customers: matched, notonportal: mPortal, notincrm: mCrm, wrong, agents: agentRows().length };
   const names = { notfilled: "Not filled yet", customers: "Matched", notonportal: "Not found on portal", notincrm: "Not found in CRM", wrong: "Wrong Agent of Record", history: "Missing history", agents: "Agents" };
-  $("tabs").innerHTML = Object.keys(names).map(k => `<button class="tab${k === tab ? " on" : ""}" data-t="${k}">${names[k]}<span class="c">${counts[k]}</span></button>`).join("");
+  $("tabs").innerHTML = Object.keys(names).map(k => `<button class="tab${k === tab ? " on" : ""}" data-t="${k}" role="tab" id="tab-${k}" aria-selected="${k === tab}" aria-controls="panel" tabindex="${k === tab ? 0 : -1}">${names[k]}<span class="c">${counts[k]}</span></button>`).join("");
+  $("panel").setAttribute("aria-labelledby", "tab-" + tab);
   $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+  // arrow keys move between the tabs
+  $("tabs").onkeydown = e => { const keys = Object.keys(names), i = keys.indexOf(tab); let j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? keys.length - 1 : null; if (j === null) return; e.preventDefault(); tab = keys[(j + keys.length) % keys.length]; render(); $("tab-" + tab).focus(); };
   if (STORAGE_NOTES.length) { $("status").textContent = STORAGE_NOTES.splice(0).join(" "); }
   renderPanel();
   $("btnResult").disabled = $("btnCsv").disabled = !Object.keys(RESULTS).some(c => shows(c));
@@ -810,7 +846,7 @@ function renderPanel() {
       <label class="small">List ${sel("hList", histList, [["All", "Both lists"], ["Not found on portal", "Not found on portal"], ["Not found in CRM", "Not found in CRM"]])}</label>
       <label class="small">Show ${sel("hState", histState, [["Open", "Open"], ["Done", "Done"], ["Resolved", "Resolved"], ["All", "All"]])}</label>
       <button class="btn" id="btnHist" style="padding:6px 12px;font-size:13px">Download this list (Excel)</button></div>` +
-      table(["", "List", ...(car ? ["Carrier"] : []), "Customer", "Agent of Record", "CRM Policy #", "Date sold / signed", "Status", `Found ${sel("hFound", histFound, [["All", "All"], ...founds.map(d => [d, fmtDate(d)])])}`, "Resolved", "From CRM file", ""], rows.map(h => `<tr><td>${h.Added ? `<input type="checkbox" data-ai="${h.AI}" ${h.State === "Done" ? "checked" : ""} title="Done">` : h.State === "Resolved" ? "" : `<input type="checkbox" data-i="${h.I}" ${h.State === "Done" ? "checked" : ""} title="Done">`}</td><td><span class="tag2 ${h.List === "Not found in CRM" ? "t-blue" : "t-red"}">${h.List}</span>${h.State === "Resolved" ? ' <span class="tag2 t-green">Resolved</span>' : h.State === "Done" ? ' <span class="tag2 t-grey">Done</span>' : ""}</td>${car ? `<td>${h.Carrier}</td>` : ""}<td><b>${esc(h.Customer)}</b></td><td>${esc(h.Agent)}</td><td>${esc(h.Policy || "")}</td><td>${fmtDate(h.Date || "")}</td><td>${h.List === "Not found in CRM" ? statusTag(h.PortalStatus || "") : (h.CrmStatus ? statusTag(h.CrmStatus) : '<span class="muted">-</span>')}</td><td>${fmtDate(h.Found || "")}</td><td class="small">${h.ResolvedOn ? fmtDate(h.ResolvedOn) + (h.ResolvedHow ? " - " + esc(h.ResolvedHow) : "") : ""}</td><td class="small muted">${esc(h.CrmFile || "")}</td><td style="white-space:nowrap">${h.CrmColumns || h.PortalColumns ? `<button class="link all-cols" data-i="${h.I}">All columns</button> &middot; ` : ""}${h.Added ? "" : `<button class="link del-miss" data-i="${h.I}" style="color:var(--red)">Remove</button>`}</td></tr>`), "");
+      table(["", "List", ...(car ? ["Carrier"] : []), "Customer", "Agent of Record", "CRM Policy #", "Date sold / signed", "Status", `Found ${sel("hFound", histFound, [["All", "All"], ...founds.map(d => [d, fmtDate(d)])])}`, "Resolved", "From CRM file", ""], rows.map(h => `<tr><td>${h.Added ? `<input type="checkbox" data-ai="${h.AI}" ${h.State === "Done" ? "checked" : ""} title="Done" aria-label="Done: ${esc(h.Customer)}">` : h.State === "Resolved" ? "" : `<input type="checkbox" data-i="${h.I}" ${h.State === "Done" ? "checked" : ""} title="Done" aria-label="Done: ${esc(h.Customer)}">`}</td><td><span class="tag2 ${h.List === "Not found in CRM" ? "t-blue" : "t-red"}">${h.List}</span>${h.State === "Resolved" ? ' <span class="tag2 t-green">Resolved</span>' : h.State === "Done" ? ' <span class="tag2 t-grey">Done</span>' : ""}</td>${car ? `<td>${h.Carrier}</td>` : ""}<td><b>${esc(h.Customer)}</b></td><td>${esc(h.Agent)}</td><td>${esc(h.Policy || "")}</td><td>${fmtDate(h.Date || "")}</td><td>${h.List === "Not found in CRM" ? statusTag(h.PortalStatus || "") : (h.CrmStatus ? statusTag(h.CrmStatus) : '<span class="muted">-</span>')}</td><td>${fmtDate(h.Found || "")}</td><td class="small">${h.ResolvedOn ? fmtDate(h.ResolvedOn) + (h.ResolvedHow ? " - " + esc(h.ResolvedHow) : "") : ""}</td><td class="small muted">${esc(h.CrmFile || "")}</td><td style="white-space:nowrap">${h.CrmColumns || h.PortalColumns ? `<button class="link all-cols" data-i="${h.I}">All columns</button> &middot; ` : ""}${h.Added ? "" : `<button class="link del-miss" data-i="${h.I}" style="color:var(--red)">Remove</button>`}</td></tr>`), "");
     $("hList").onchange = () => { histList = $("hList").value; renderPanel(); }; $("hState").onchange = () => { histState = $("hState").value; renderPanel(); }; if ($("hFound")) $("hFound").onchange = () => { histFound = $("hFound").value; renderPanel(); };
     $("btnHist").onclick = () => exportHistory(rows);
     p.querySelectorAll(".all-cols").forEach(b => b.onclick = () => { const m = MISS[+b.dataset.i]; if (!m) return; const w = document.createElement("div");
@@ -821,7 +857,7 @@ function renderPanel() {
   } else if (tab === "notincrm") {
     const rows = filterRows(notInCrmRows(), ["Customer", "Agent", "Status", "Note"]);
     p.innerHTML = `<div class="explain" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1">On a portal, but not in the CRM - every one the page has found, for every carrier and day, kept until it shows up in a CRM file. Add them to the CRM, then tick Done. Only ticked customers are downloaded.</span><button class="btn" id="dlNic" title="Only the customers you ticked are downloaded">Download ticked (Excel)</button><button class="btn" id="addNic">+ Add someone not in the CRM</button></div>` +
-      table(["Done", ...(car ? ["Carrier"] : []), "Customer", "Agent of Record", "Signed", "Effective date", "Carrier Portal Status", "Found", "Note", ""], rows.map(m => `<tr><td>${m.Added ? `<input type="checkbox" data-ai="${m.AI}" ${m.Done ? "checked" : ""}>` : m.I >= 0 ? `<input type="checkbox" data-i="${m.I}" ${m.Done ? "checked" : ""}>` : ""}</td>${car ? `<td>${m.Carrier}</td>` : ""}<td><b>${esc(m.Customer)}</b>${m.Added ? ' <span class="tag2 t-blue">added by you</span>' : m.Edited ? ' <span class="tag2 t-grey">edited</span>' : ""}</td><td>${agentPick(m.Carrier, m.Agent, m.Added ? `data-kind="add" data-ai="${m.AI}"` : `data-kind="nic" data-k="${esc(m.Key)}"`)}</td><td>${fmtDate(m.Signed)}</td><td>${fmtDate(m.Effective)}</td><td>${statusTag(m.Status)}</td><td class="small">${fmtDate(m.Found || "")}</td><td class="small">${esc(m.Note || "")}</td><td style="white-space:nowrap"><button class="link edit-nic" data-k="${esc(m.Key || "")}" data-ai="${m.Added ? m.AI : ""}">Edit</button>${m.Added ? ` &middot; <button class="link del-nic" data-ai="${m.AI}" style="color:var(--red)">Remove</button>` : ""}</td></tr>`), "");
+      table(["Done", ...(car ? ["Carrier"] : []), "Customer", "Agent of Record", "Signed", "Effective date", "Carrier Portal Status", "Found", "Note", ""], rows.map(m => `<tr><td>${m.Added ? `<input type="checkbox" data-ai="${m.AI}" ${m.Done ? "checked" : ""} aria-label="Done: ${esc(m.Customer)}">` : m.I >= 0 ? `<input type="checkbox" data-i="${m.I}" ${m.Done ? "checked" : ""} aria-label="Done: ${esc(m.Customer)}">` : ""}</td>${car ? `<td>${m.Carrier}</td>` : ""}<td><b>${esc(m.Customer)}</b>${m.Added ? ' <span class="tag2 t-blue">added by you</span>' : m.Edited ? ' <span class="tag2 t-grey">edited</span>' : ""}</td><td>${agentPick(m.Carrier, m.Agent, m.Added ? `data-kind="add" data-ai="${m.AI}"` : `data-kind="nic" data-k="${esc(m.Key)}"`)}</td><td>${fmtDate(m.Signed)}</td><td>${fmtDate(m.Effective)}</td><td>${statusTag(m.Status)}</td><td class="small">${fmtDate(m.Found || "")}</td><td class="small">${esc(m.Note || "")}</td><td style="white-space:nowrap"><button class="link edit-nic" data-k="${esc(m.Key || "")}" data-ai="${m.Added ? m.AI : ""}">Edit</button>${m.Added ? ` &middot; <button class="link del-nic" data-ai="${m.AI}" style="color:var(--red)">Remove</button>` : ""}</td></tr>`), "");
     $("addNic").onclick = () => editNic(null);
     $("dlNic").onclick = () => { const ticked = rows.filter(m => m.Done); if (!ticked.length) { $("status").textContent = "Tick the customers you want first - only ticked ones are downloaded."; return; } exportHistory(ticked.map(m => ({ ...m, List: "Not found in CRM", State: m.Done ? "Done" : "Open", Date: m.Signed, PortalStatus: m.Status, PortalRaw: m.PortalRaw || m.PortalStatus, Details: [m.Added ? "Added by you" : m.Edited ? "Edited by you" : "", m.Note || ""].filter(Boolean).join(": ") || m.Details || "", Agent: m.Agent })), "Not found in CRM"); };
   } else if (tab === "notonportal") {
@@ -856,11 +892,12 @@ function renderPanel() {
 }
 
 // ---------- saved CRM files ----------
+let savedOpen = true;   // remembers if you closed the Saved CRM files list
 const dayLabel = e => !e.from ? "no dates" : e.from === e.to ? fmtDate(e.from) : `${fmtDate(e.from)} - ${fmtDate(e.to)}`;
 function savedList() {
   const list = LIB.filter(e => shows(e.carrier)).sort((a, b) => a.carrier.localeCompare(b.carrier) || (b.to || "").localeCompare(a.to || "") || b.at - a.at);
   if (!list.length) return "";
-  return `<details class="saved" open><summary>Saved CRM files (${list.length}) - open one to go back to that day</summary><div class="saved-list">` + list.map(e => { const open = CRM[e.carrier] && CRM[e.carrier].libId === e.id;
+  return `<details class="saved"${savedOpen ? " open" : ""}><summary>Saved CRM files (${list.length}) - open one to go back to that day</summary><div class="saved-list">` + list.map(e => { const open = CRM[e.carrier] && CRM[e.carrier].libId === e.id;
     return `<div class="saved-row${open ? " on" : ""}"><span class="tag2 t-blue">${e.carrier}</span><span class="nm" title="${esc(e.name)}"><b>${dayLabel(e)}</b> <span class="muted small">${esc(e.name)} &middot; ${e.count} customers</span></span>${open ? '<span class="tag2 t-green">Working on</span>' : `<button class="link lib-open" data-id="${e.id}">Open</button>`}<button class="link lib-del" data-id="${e.id}" style="color:var(--red)" title="Delete from this page">Delete</button></div>`; }).join("") + "</div></details>";
 }
 function openSaved(id) {
@@ -909,7 +946,7 @@ const agentList = c => [...new Set([...allAgents(), ...knownAgents(c)])].sort();
 // click the agent's name -> pick from the list; saved straight away
 function agentPick(c, cur, attrs) {
   const list = agentList(c); if (cur && !list.some(a => same(a, cur))) list.unshift(cur);
-  return `<select class="agent-pick" data-c="${c}" ${attrs} title="Click to pick the Agent of Record">${list.map(a => `<option${same(a, cur) ? " selected" : ""}>${esc(a)}</option>`).join("")}</select>`;
+  return `<select class="agent-pick" data-c="${c}" ${attrs} title="Click to pick the Agent of Record" aria-label="Agent of Record">${list.map(a => `<option${same(a, cur) ? " selected" : ""}>${esc(a)}</option>`).join("")}</select>`;
 }
 function pickAgent(s) {
   const d = s.dataset, v = s.value;
@@ -1075,7 +1112,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "6.1";
+const APP_VERSION = "6.2";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
@@ -1094,6 +1131,7 @@ function applySnapshot(s) {
 }
 function undo() { if (!UNDO.length) return; REDO.push(lastSaved); applySnapshot(UNDO.pop()); $("status").textContent = "Undone."; }
 function redo() { if (!REDO.length) return; UNDO.push(lastSaved); applySnapshot(REDO.pop()); $("status").textContent = "Redone."; }
+document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !$("modal").classList.contains("on")) { e.preventDefault(); $("search").focus(); } });   // "/" jumps to the search box
 document.addEventListener("keydown", e => { if (!(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $("modal").classList.contains("on")) return; const k = e.key.toLowerCase(); if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); } });
 tick(); setInterval(tick, 30000); restore(); syncLib(); lastSaved = snapshot(); render();
 window.__test = async (files, step) => { await importFiles(files, step); return $("log").textContent + "\nSTATUS: " + $("status").textContent; };
