@@ -221,7 +221,7 @@ header .nav a:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(147,197,253,.
 @media (max-width:760px){header .nav{margin-left:0;order:3}}
 /* v7.2 plain look: white cards, solid colours, one blue accent */
 :root{--muted:#52525b}
-body{background:#f6f7f9}
+body{background-color:#f3f7f8;background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22300%22 fill=%22none%22 stroke=%22%230f766e%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 opacity=%22.13%22%3E%3Cpath d=%22M40 30h12v14h14v12H52v14H40V56H26V44h14z%22/%3E%3Cpath d=%22M200 52c-6-10-24-8-24 6 0 12 24 26 24 26s24-14 24-26c0-14-18-16-24-6z%22/%3E%3Cpath d=%22M96 150l26-10 26 10v18c0 18-12 28-26 34-14-6-26-16-26-34z%22/%3E%3Cpath d=%22m110 170 8 8 16-16%22/%3E%3Crect x=%22196%22 y=%22140%22 width=%2264%22 height=%2242%22 rx=%226%22/%3E%3Ccircle cx=%22212%22 cy=%22157%22 r=%226%22/%3E%3Cpath d=%22M226 154h24M226 164h18M204 172h46%22/%3E%3Crect x=%2230%22 y=%22212%22 width=%2244%22 height=%2218%22 rx=%229%22 transform=%22rotate%28-35 52 221%29%22/%3E%3Cpath d=%22m52 208 0 26%22 transform=%22rotate%28-35 52 221%29%22/%3E%3Cpath d=%22M0 268h120l10-16 12 34 12-44 10 26h136%22 stroke=%22%230e7490%22/%3E%3C/svg%3E"),linear-gradient(180deg,#e9f4f4 0,#f3f7f8 360px);background-size:300px 300px,100% 100%;background-attachment:fixed}   /* faint health-insurance pattern: cross, heart, shield, ID card, capsule, heartbeat */
 header{border-bottom:1px solid #27272a}
 .steps{align-items:start}
 .card,.num,.panel,.saved-row,.file,.pills{background:#fff;border-color:var(--line);box-shadow:var(--shadow-sm)}
@@ -263,6 +263,10 @@ header .nav a,.gear{display:inline-flex;align-items:center;gap:8px}.gear[hidden]
   .side-acts #openSettings{flex-basis:100%;justify-content:flex-start;padding:9px 10px;font-size:14px}
   .skip{left:244px}
 }
+/* sidebar heartbeat line */
+.pulse{display:none}
+@media (min-width:900px){.pulse{display:block;width:100%;height:30px;margin-top:14px}.pulse path{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.pulse-base{stroke:#27272a}.pulse-run{stroke:#2dd4bf;stroke-dasharray:22 78;animation:pulse 2.4s linear infinite}}
+@keyframes pulse{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
 /* the white pill slides between MAPD Review and MARX Check */
 header .nav{position:relative}header .nav a{position:relative;z-index:1}header .nav a[aria-current=page]{background:transparent}
 .nav-ind{position:absolute;left:0;top:0;z-index:0;border-radius:999px;background:#fff;pointer-events:none}
@@ -278,7 +282,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
 <body>
 <a class="skip" href="#results">Skip to the results</a>
 <header><div class="wrap">
-  <div><h1>MAPD Review</h1><div class="tag">Daily CRM vs carrier portal check &middot; Humana &middot; UHC &middot; Aetna</div></div>
+  <div><h1>MAPD Review</h1><div class="tag">Daily CRM vs carrier portal check &middot; Humana &middot; UHC &middot; Aetna</div><svg class="pulse" viewBox="0 0 200 36" aria-hidden="true" focusable="false"><path class="pulse-base" d="M0 20h62l8-12 10 26 10-32 8 18h102"/><path class="pulse-run" d="M0 20h62l8-12 10 26 10-32 8 18h102" pathLength="100"/></svg></div>
   <div class="side-label">Pages</div>
   <nav class="nav" aria-label="Pages"><a href="#" id="navMain"><svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><span>MAPD Review</span></a><a href="#marx" id="navMarx"><svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>MARX Check</span></a></nav>
   <div class="date"><b id="today"></b><span id="clock"></span></div>
@@ -326,7 +330,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.4 &middot; Dec 3, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.5 &middot; Dec 3, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -1369,7 +1373,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "7.4";
+const APP_VERSION = "7.5";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
