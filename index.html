@@ -330,7 +330,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.8 &middot; Dec 4, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.9 &middot; Dec 4, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -834,8 +834,10 @@ function tick() { const n = new Date(); $("today").textContent = `${DAYS[n.getDa
 
 const fmtDate = d => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ""); return m ? `${m[2]}/${m[3]}/${m[1]}` : esc(d || ""); };
 // ---------- data for the screen ----------
-let dateView = "All", foundView = "All", histFound = "All", histList = "All", histState = "Open";
-const onDate = d => dateView === "All" || d === dateView;
+// v7.9: "Up to" a date - every customer sold / signed on or before it (no date = still shown); the choice is remembered
+let dateView = S.dateView || "All", foundView = "All", histFound = "All", histList = "All", histState = "Open";
+const onDate = d => dateView === "All" || (dateView.startsWith("<=") ? !d || !/^\d{4}-/.test(d) || d <= dateView.slice(2) : d === dateView);
+const dateLabel = v => v.startsWith("<=") ? "up to " + fmtDate(v.slice(2)) : fmtDate(v);
 // "Not found on portal" = not in any portal file AND its Carrier Portal Status is still blank in the CRM (already filled ones are left out)
 const needsPortal = r => r.Result === "Not found" && !str(r.Crm);
 function viewRows() { const out = []; for (const c of CARRIERS) { const m = RESULTS[c]; if (m && m.view && shows(c)) for (const v of m.view) if (onDate(v.Sold)) out.push({ ...v, Carrier: c }); } return out; }
@@ -889,7 +891,7 @@ function agentRows() {
   const out = [];
   for (const c of CARRIERS) {
     const cf = CRM[c]; if (!cf || !shows(c)) continue; const v = viewRows().filter(r => r.Carrier === c); const known = new Set(knownAgents(c).map(a => a.toLowerCase()));
-    const totals = dateView === "All" ? (cf.agentTotals || {}) : (() => { const o = {}; for (let r = 1; r < cf.grid.length; r++) { const g = cf.grid[r]; if (str(g[6]) === CARTXT[c] && iso(g[1]) === dateView) { const a = str(g[4]) || "(no Agent of Record)"; o[a] = (o[a] || 0) + 1; } } return o; })();
+    const totals = dateView === "All" ? (cf.agentTotals || {}) : (() => { const o = {}; for (let r = 1; r < cf.grid.length; r++) { const g = cf.grid[r]; if (str(g[6]) === CARTXT[c] && onDate(iso(g[1]))) { const a = str(g[4]) || "(no Agent of Record)"; o[a] = (o[a] || 0) + 1; } } return o; })();
     for (const [a, n] of Object.entries(totals).sort((x, y) => x[0].localeCompare(y[0]))) {
       const rows = v.filter(r => same(r.Agent, a)), g = k => rows.filter(r => String(r.Status).toLowerCase().startsWith(k)).length;
       out.push({ Carrier: c, Agent: a, InCrm: n, Approved: g("approved"), Pending: g("pending") + g("action"), Closed: g("withdrawn") + g("denied"), NotFound: rows.filter(r => needsPortal(r)).length, Wrong: rows.filter(r => r.Result === "Wrong Agent of Record").length, Export: known.has(a.toLowerCase()), Moved: ((cf.noPortal || []).some(x => same(x, a))) });
@@ -947,9 +949,10 @@ function render() {
   // carrier pills
   $("carrierPills").innerHTML = ["All", ...CARRIERS].map(c => `<button class="pill-btn${c === carrierView ? " on" : ""}" data-c="${c}" aria-pressed="${c === carrierView}">${c === "All" ? "All carriers" : c}</button>`).join("");
   $("carrierPills").querySelectorAll("button").forEach(b => b.onclick = () => { carrierView = b.dataset.c; render(); });
-  const ds = allDates(); if (dateView !== "All" && !ds.includes(dateView)) dateView = "All";
-  $("dateSel").innerHTML = `<option value="All">All dates</option>` + ds.map(d => `<option value="${d}"${d === dateView ? " selected" : ""}>${fmtDate(d)}</option>`).join("");
-  $("dateSel").onchange = () => { dateView = $("dateSel").value; render(); };
+  const ds = allDates(); if (dateView !== "All" && !dateView.startsWith("<=") && !ds.includes(dateView)) dateView = "All";
+  const upTo = [...new Set([...ds, ...(dateView.startsWith("<=") ? [dateView.slice(2)] : [])])].sort().reverse();
+  $("dateSel").innerHTML = `<option value="All">All dates</option><optgroup label="Up to and including">` + upTo.map(d => `<option value="<=${d}"${"<=" + d === dateView ? " selected" : ""}>Up to ${fmtDate(d)}</option>`).join("") + `</optgroup><optgroup label="One day only">` + ds.map(d => `<option value="${d}"${d === dateView ? " selected" : ""}>${fmtDate(d)}</option>`).join("") + "</optgroup>";
+  $("dateSel").onchange = () => { dateView = $("dateSel").value; S.dateView = dateView; persist(); render(); };
   document.querySelectorAll(".undo").forEach(b => { b.disabled = !UNDO.length; b.onclick = undo; }); document.querySelectorAll(".redo").forEach(b => { b.disabled = !REDO.length; b.onclick = redo; });
   // summary
   const v = viewRows(), matched = v.filter(r => r.Result !== "Not found").length;
@@ -1240,7 +1243,7 @@ $("btnMissing").onclick = () => {
   rows.forEach((row, i) => { const fill = row[0].startsWith("Not found on portal") ? "FDECEA" : "EAF1FD"; for (let c = 0; c < 3; c++) { const a = XLSX.utils.encode_cell({ r: i + 1, c }); if (ws[a]) ws[a].s = { fill: { patternType: "solid", fgColor: { rgb: fill } } }; } });
   ws["!cols"] = H.map((h, i) => ({ wch: i === 0 ? 44 : Math.max(12, Math.min(28, h.length + 2)) })); ws["!autofilter"] = { ref: ws["!ref"] }; ws["!freeze"] = { xSplit: 0, ySplit: 1 };
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Missing lists");
-  const name = `MAPD Missing lists ${carrierView === "All" ? "All carriers" : carrierView}${dateView === "All" ? "" : " " + fmtDate(dateView).replace(/\//g, ".")}.xlsx`;
+  const name = `MAPD Missing lists ${carrierView === "All" ? "All carriers" : carrierView}${dateView === "All" ? "" : " " + dateLabel(dateView).replace(/\//g, ".")}.xlsx`;
   XLSX.writeFile(wb, name); $("status").textContent = `${name} saved: ${rows.length} customers.`;
 };
 // ---------- Missing history -> Excel, every detail ----------
@@ -1424,7 +1427,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "7.8";
+const APP_VERSION = "7.9";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
