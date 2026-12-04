@@ -330,7 +330,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.9 &middot; Dec 4, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.9.2 &middot; Dec 4, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -775,11 +775,12 @@ function buildWorkbook(m) {
 }
 function downloadBlob(name, data, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 const csvCell = s => /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-function csvFromModel(m) {
+// keep (optional): only rows it accepts - v7.9.1 uses it for the Date sold filter
+function csvFromModel(m, keep) {
   const lines = ["CRM Policy Number,Carrier Portal Status,Submitted for Payment,Expected Payment From"], pick = new Set(m.exp.map(str));
   // the changed rows, plus every row of this carrier whose Carrier Portal Status is still blank (in CRM order)
   const CT = CARTXT[m.carrier], done = new Set();
-  for (let r = 1; r < m.rows.length; r++) { const row = m.rows[r]; const p = str(row[0]); if (!p || done.has(p)) continue; if (pick.has(p) || (str(row[6]) === CT && !str(row[10]))) done.add(p); else continue; lines.push([row[0], row[10], row[12], row[13]].map(x => csvCell(str(x))).join(",")); }
+  for (let r = 1; r < m.rows.length; r++) { const row = m.rows[r]; const p = str(row[0]); if (!p || done.has(p) || (keep && !keep(row))) continue; if (pick.has(p) || (str(row[6]) === CT && !str(row[10]))) done.add(p); else continue; lines.push([row[0], row[10], row[12], row[13]].map(x => csvCell(str(x))).join(",")); }
   return { text: "﻿" + lines.join("\r\n") + "\r\n", n: lines.length - 1 };
 }
 
@@ -1024,10 +1025,10 @@ function renderPanel() {
     p.querySelectorAll(".del-miss").forEach(b => b.onclick = async () => { const m = MISS[+b.dataset.i]; if (m && await modal("Remove from the Missing history?", `${m.Customer} (${m.Carrier}) - ${m.Type}.`, [["Cancel", false], ["Remove", true, "danger"]])) { MISS.splice(+b.dataset.i, 1); persist(); render(); } });
   } else if (tab === "notincrm") {
     const rows = filterRows(notInCrmRows(), ["Customer", "Agent", "Status", "Note"]);
-    p.innerHTML = `<div class="explain" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1">On a portal, but not in the CRM: every one the page has found, for every carrier and day. Each one stays until it shows up in a CRM file. Add them to the CRM, then tick Done. Only ticked customers are downloaded.</span><button class="btn" id="dlNic" title="Only the customers you ticked are downloaded">Download ticked (Excel)</button><button class="btn" id="addNic">+ Add someone not in the CRM</button></div>` +
+    p.innerHTML = `<div class="explain" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1">On a portal, but not in the CRM: every one the page has found, for every carrier and day. Each one stays until it shows up in a CRM file. Add them to the CRM, then tick Done. Download gives the ticked customers, or the whole list below when none are ticked.</span><button class="btn" id="dlNic">${rows.some(m => m.Done) ? `Download ticked (${rows.filter(m => m.Done).length})` : `Download all ${rows.length} (Excel)`}</button><button class="btn" id="addNic">+ Add someone not in the CRM</button></div>` +
       table(["Done", ...(car ? ["Carrier"] : []), "Customer", "Agent of Record", "Signed", "Effective date", "Carrier Portal Status", "Found", "Note", ""], rows.map(m => `<tr><td>${m.Added ? `<input type="checkbox" data-ai="${m.AI}" ${m.Done ? "checked" : ""} aria-label="Done: ${esc(m.Customer)}">` : m.I >= 0 ? `<input type="checkbox" data-i="${m.I}" ${m.Done ? "checked" : ""} aria-label="Done: ${esc(m.Customer)}">` : ""}</td>${car ? `<td>${m.Carrier}</td>` : ""}<td><b>${esc(m.Customer)}</b>${m.Added ? ' <span class="tag2 t-blue">added by you</span>' : m.Edited ? ' <span class="tag2 t-grey">edited</span>' : ""}</td><td>${agentPick(m.Carrier, m.Agent, m.Added ? `data-kind="add" data-ai="${m.AI}"` : `data-kind="nic" data-k="${esc(m.Key)}"`)}</td><td>${fmtDate(m.Signed)}</td><td>${fmtDate(m.Effective)}</td><td>${statusTag(m.Status)}</td><td class="small">${fmtDate(m.Found || "")}</td><td class="small">${esc(m.Note || "")}</td><td class="row-acts"><button class="icon-btn edit-nic" data-k="${esc(m.Key || "")}" data-ai="${m.Added ? m.AI : ""}" title="Edit" aria-label="Edit ${esc(m.Customer)}">${ICON_EDIT}</button>${m.Added ? `<button class="icon-btn del del-nic" data-ai="${m.AI}" title="Delete" aria-label="Delete ${esc(m.Customer)}">${ICON_DEL}</button>` : `<button class="icon-btn del del-nicm" data-k="${esc(m.Key)}" title="Delete" aria-label="Delete ${esc(m.Customer)}">${ICON_DEL}</button>`}</td></tr>`), "");
     $("addNic").onclick = () => editNic(null);
-    $("dlNic").onclick = () => { const ticked = rows.filter(m => m.Done); if (!ticked.length) { $("status").textContent = "Tick the customers you want first. Only ticked ones are downloaded."; return; } exportHistory(ticked.map(m => ({ ...m, List: "Not found in CRM", State: m.Done ? "Done" : "Open", Date: m.Signed, PortalStatus: m.Status, PortalRaw: m.PortalRaw || m.PortalStatus, Details: [m.Added ? "Added by you" : m.Edited ? "Edited by you" : "", m.Note || ""].filter(Boolean).join(": ") || m.Details || "", Agent: m.Agent })), "Not found in CRM"); };
+    $("dlNic").onclick = () => { const ticked = rows.some(m => m.Done) ? rows.filter(m => m.Done) : rows; exportHistory(ticked.map(m => ({ ...m, List: "Not found in CRM", State: m.Done ? "Done" : "Open", Date: m.Signed, PortalStatus: m.Status, PortalRaw: m.PortalRaw || m.PortalStatus, Details: [m.Added ? "Added by you" : m.Edited ? "Edited by you" : "", m.Note || ""].filter(Boolean).join(": ") || m.Details || "", Agent: m.Agent })), "Not found in CRM"); };
   } else if (tab === "notonportal") {
     const rows = filterRows(viewRows().filter(r => needsPortal(r)), ["Customer", "Agent", "Policy"]);
     p.innerHTML = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "Agent of Record", "Date sold", "Effective date", "Carrier Portal Status"], rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${agentPick(r.Carrier, r.Portal || r.Agent, `data-kind="crm" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}" data-base="${esc(r.Agent)}"`)}${same(r.Portal || r.Agent, r.Agent) ? "" : ` <span class="muted small">CRM says ${esc(r.Agent)}</span>`}${knownAgents(r.Carrier).some(a => same(a, r.Agent)) ? "" : ' <span class="tag2 t-grey">no portal file</span>'}</td><td>${fmtDate(r.Sold)}</td><td>${fmtDate(r.Effective)}</td><td><button class="btn set-status" style="padding:4px 10px;font-size:12px" data-c="${r.Carrier}" data-p="${esc(r.Policy)}" data-n="${esc(r.Customer)}">Enter status</button></td></tr>`),
@@ -1225,7 +1226,8 @@ $("search").oninput = renderPanel;
 
 // ---------- downloads ----------
 $("btnResult").onclick = () => { for (const c of CARRIERS) if (RESULTS[c] && shows(c)) XLSX.writeFile(buildWorkbook(RESULTS[c]), RESULTS[c].name); };
-$("btnCsv").onclick = () => { for (const c of CARRIERS) { const m = RESULTS[c]; if (!m || !shows(c)) continue; const { text, n } = csvFromModel(m); downloadBlob(`${c} Ready for Import ${m.tag}.csv`, text, "text/csv;charset=utf-8"); $("status").textContent = `CSV saved: ${n} policies (${c}).`; } };
+$("btnCsv").onclick = () => { const lim = dateView !== "All", keep = lim ? row => onDate(iso(row[1])) : null, extra = lim ? " " + dateLabel(dateView).replace(/\//g, ".") : "";
+  for (const c of CARRIERS) { const m = RESULTS[c]; if (!m || !shows(c)) continue; const { text, n } = csvFromModel(m, keep); downloadBlob(`${c} Ready for Import ${m.tag}${extra}.csv`, text, "text/csv;charset=utf-8"); $("status").textContent = `CSV saved: ${n} policies (${c})` + (lim ? `, Date sold ${dateLabel(dateView)} only.` : "."); } };
 
 // ---------- one spreadsheet with both missing lists and every detail we have ----------
 $("btnMissing").onclick = () => {
@@ -1427,7 +1429,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "7.9";
+const APP_VERSION = "7.9.2";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
