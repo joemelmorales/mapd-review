@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <!-- Excel reading/writing (open source). Files are read inside this page only and never uploaded. -->
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<!-- GSAP: page motion only. If it does not load, the page works the same without motion. -->
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/gsap.min.js"></script>
 <style>
 :root{--navy:#0f2a52;--ink:#1b2435;--muted:#667085;--line:#e4e7ec;--bg:#f6f7f9;--card:#fff;--blue:#1d5fd1;--blue-soft:#eaf1fd;
 --green:#127a3f;--green-soft:#e6f4ec;--amber:#9a5b00;--amber-soft:#fdf2dc;--red:#b42318;--red-soft:#fdecea;--violet:#5b3cc4;--violet-soft:#efeafd;--grey-soft:#f0f2f5}
@@ -240,13 +242,16 @@ header{border-bottom:1px solid #27272a}
 tr:hover td{background:#f4f4f5}
 .modal.on .box{animation:none}
 .modal.on{animation:fadeIn .15s ease-out}@keyframes fadeIn{from{opacity:0}}
+/* the white pill slides between MAPD Review and MARX Check */
+header .nav{position:relative}header .nav a{position:relative;z-index:1}header .nav a[aria-current=page]{background:transparent}
+.nav-ind{position:absolute;left:0;top:0;z-index:0;border-radius:999px;background:#fff;pointer-events:none}
 /* the white highlight moves to the open tab */
 .tabs{position:relative}
 .tab{position:relative;z-index:1}
 .tabs .tab.on{background:transparent;box-shadow:none}
 .tab-ind{position:absolute;left:0;top:0;z-index:0;border-radius:7px;background:#fff;box-shadow:var(--shadow);pointer-events:none}
 .tab-ind.go{transition:transform .2s ease-out,width .2s ease-out,height .2s ease-out}
-@media (forced-colors:active){.num .v{color:CanvasText;background:none}.tab-ind{border:2px solid Highlight}}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (forced-colors:active){.num .v{color:CanvasText;background:none}.tab-ind,.nav-ind{border:2px solid Highlight}}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -299,7 +304,7 @@ tr:hover td{background:#f4f4f5}
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.2 &middot; Dec 3, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.3 &middot; Dec 3, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -842,10 +847,13 @@ function slideTab() {
 // keep it in place when the window resizes or the list comes back into view
 if (window.ResizeObserver) new ResizeObserver(() => { const ind = $("tabs") && $("tabs").querySelector(".tab-ind"), to = ind && tabSpot(); if (to) { ind.classList.remove("go"); putInd(ind, to); TAB_POS = to; } }).observe(document.getElementById("tabs"));
 // summary numbers count from the old value to the new one (skipped if the computer asks for less motion)
+const MOVE = () => !!window.gsap && !CALM.matches;   // motion only when GSAP loaded and the computer allows motion
+let COUNT_ZERO = false;   // set by an import: the numbers then count up from 0
 function countUp() {
-  $("summary").querySelectorAll(".num").forEach(b => { const t = b.dataset.t, v = b.querySelector(".v"), to = +v.dataset.n, from = PREV_TILE[t] ?? 0; PREV_TILE[t] = to;
-    if (CALM.matches || from === to) return; const t0 = performance.now(), d = 650; v.textContent = from;
-    const step = now => { const k = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - k, 3); v.textContent = Math.round(from + (to - from) * e); if (k < 1 && v.isConnected) requestAnimationFrame(step); else v.textContent = to; }; requestAnimationFrame(step); });
+  const zero = COUNT_ZERO; COUNT_ZERO = false;
+  $("summary").querySelectorAll(".num").forEach(b => { const t = b.dataset.t, v = b.querySelector(".v"), to = +v.dataset.n, from = zero ? 0 : (PREV_TILE[t] ?? 0); PREV_TILE[t] = to;
+    if (!MOVE() || from === to) return; const o = { n: from }; v.textContent = from;
+    gsap.to(o, { n: to, duration: 0.45, ease: "power2.out", onUpdate: () => { v.textContent = Math.round(o.n); }, onComplete: () => { v.textContent = to; } }); });
 }
 // ---------- render ----------
 function render() {
@@ -880,7 +888,9 @@ function render() {
   const tiles = [["notfilled", nfOpen, "Not filled yet in the CRM", "a"], ["customers", matched, "Matched", "g"], ["notonportal", mPortal, "In CRM, not found on portal", "r"], ["notincrm", mCrm, "On portal, not found in CRM", "r"], ["wrong", wrong, "Wrong Agent of Record", "p"]];
   $("summary").innerHTML = tiles.map(([t, n, l, c]) => `<button class="num ${c}" data-t="${t}" aria-label="${n} ${l} - open this list"><div class="v" data-n="${n}">${n}</div><div class="l">${l}</div></button>`).join("");
   // clicking a number opens its list and brings it into view
-  $("summary").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); $("tabs").scrollIntoView({ behavior: CALM.matches ? "auto" : "smooth", block: "start" }); });
+  $("summary").querySelectorAll("button").forEach(b => b.onclick = () => { const p = $("panel"), h0 = p.offsetHeight, same = tab === b.dataset.t; tab = b.dataset.t; render();
+    if (MOVE() && !same) { gsap.fromTo(p, { height: h0 }, { height: "auto", duration: 0.35, ease: "power2.out", clearProps: "height" }); gsap.from(p.children, { autoAlpha: 0, y: 6, duration: 0.25, ease: "power1.out", clearProps: "opacity,visibility,transform" }); }
+    $("tabs").scrollIntoView({ behavior: CALM.matches ? "auto" : "smooth", block: "start" }); });
   countUp();
   // tabs
   const hist = historyRows(), histOpen = hist.filter(h => h.State === "Open").length;
@@ -905,7 +915,6 @@ function table(head, rows, explain) {
 }
 function renderPanel() {
   const p = $("panel"), car = carrierView === "All";
-  if (p.dataset.tab !== tab) { p.dataset.tab = tab; p.classList.remove("swap"); void p.offsetWidth; p.classList.add("swap"); }   // soft fade when the list changes
   if (!Object.keys(CRM).length && !["history", "wrong", "notincrm"].includes(tab)) { p.innerHTML = '<div class="empty">Start with step 1: import today\'s CRM file.</div>'; return; }
   if (tab === "customers") {
     const rows = filterRows(viewRows().filter(r => r.Result !== "Not found"), ["Customer", "Agent", "Policy", "Portal", "Status"]).sort((a, b) => (a.Carrier + a.Agent + a.Customer).localeCompare(b.Carrier + b.Agent + b.Customer));
@@ -1115,7 +1124,7 @@ async function importFiles(files, step) {
     const plan = CARRIERS.filter(c => CRM[c] && ((crm && c in crm.crmCarriers) || exports.some(x => x.kind === c)));
     for (const c of plan) { const agents = checkAgents(c); if (!agents.length) continue; const { log, model } = compare(c, agents); log.forEach(write); if (model) { RESULTS[c] = model; Object.assign(CRM[c].stats, LAST_STATS); } }
     const notCrm = [...new Set(exports.filter(x => !CRM[x.kind]).map(x => x.kind))];
-    persist(); render();
+    COUNT_ZERO = true; persist(); render();
     const msg = [];
     if (crm) msg.push(`CRM file loaded: ${crm.name}.` + (plan.some(c => RESULTS[c]) ? "" : " Now import the agents' portal exports (step 2)."));
     if (exports.length) msg.push(`${exports.length} portal export(s) added.`);
@@ -1274,12 +1283,23 @@ $("marxSearch").oninput = renderMarx;
   z.ondrop = e => { e.preventDefault(); z.classList.remove("over"); importMarx([...e.dataTransfer.files]); };
   inp.onchange = () => { importMarx([...inp.files]); inp.value = ""; }; }
 // which page is showing: MAPD Review (default) or MARX Check (#marx)
+let VIEW = null;
+function placeNav(animate) {
+  const nav = document.querySelector("header .nav"), on = nav && nav.querySelector('a[aria-current="page"]'); if (!on || !on.offsetWidth) return;
+  let ind = nav.querySelector(".nav-ind"); if (!ind) { ind = document.createElement("span"); ind.className = "nav-ind"; ind.setAttribute("aria-hidden", "true"); nav.prepend(ind); }
+  const to = { x: on.offsetLeft, y: on.offsetTop, width: on.offsetWidth, height: on.offsetHeight };
+  if (!window.gsap) { ind.style.transform = `translate(${to.x}px,${to.y}px)`; ind.style.width = to.width + "px"; ind.style.height = to.height + "px"; return; }
+  if (animate && MOVE()) gsap.to(ind, { ...to, duration: 0.3, ease: "power2.out", overwrite: true }); else gsap.set(ind, to);
+}
 function showView() {
-  const m = location.hash === "#marx"; $("mainView").hidden = m; $("marxView").hidden = !m;
+  const m = location.hash === "#marx", was = VIEW; VIEW = m ? "marx" : "main"; $("mainView").hidden = m; $("marxView").hidden = !m;
   $("navMain").setAttribute("aria-current", m ? "false" : "page"); $("navMarx").setAttribute("aria-current", m ? "page" : "false");
   document.querySelectorAll("header .undo, header .redo").forEach(b => b.hidden = m); document.title = m ? "MARX Check - MAPD Review" : "MAPD Review";
   if (m) renderMarx();
+  placeNav(was !== null);
+  if (was !== null && was !== VIEW && MOVE()) gsap.fromTo(m ? $("marxView") : $("mainView"), { x: m ? 24 : -24, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 0.3, ease: "power2.out", clearProps: "opacity,visibility,transform" });
 }
+if (window.ResizeObserver) new ResizeObserver(() => placeNav(false)).observe(document.querySelector("header .nav"));
 window.addEventListener("hashchange", showView); showView();
 window.__marx = () => MARX; window.__marxName = marxFileName;
 
@@ -1327,7 +1347,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "7.2";
+const APP_VERSION = "7.3";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
@@ -1348,7 +1368,8 @@ function undo() { if (!UNDO.length) return; REDO.push(lastSaved); applySnapshot(
 function redo() { if (!REDO.length) return; UNDO.push(lastSaved); applySnapshot(REDO.pop()); $("status").textContent = "Redone."; }
 document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !$("modal").classList.contains("on")) { e.preventDefault(); ($("marxView").hidden ? $("search") : $("marxSearch")).focus(); } });   // "/" jumps to the search box
 document.addEventListener("keydown", e => { if (!(e.ctrlKey || e.metaKey) || !$("marxView").hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $("modal").classList.contains("on")) return; const k = e.key.toLowerCase(); if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); } });
-document.body.classList.add("intro"); setTimeout(() => document.body.classList.remove("intro"), 1400);
+if (MOVE()) { const v = $("mainView").hidden ? $("marxView") : $("mainView"), cards = [...v.querySelectorAll(".steps > .card")], rest = cards.length ? [...v.children].filter(e => !e.matches(".steps") && e.offsetParent !== null) : [...v.children], ease = { y: 14, autoAlpha: 0, duration: 0.3, ease: "power2.out", clearProps: "opacity,visibility,transform" };
+  const tl = gsap.timeline(); cards.forEach((c, i) => tl.from(c, { ...ease }, i * 0.08)); tl.from(rest, { ...ease }, cards.length * 0.08); }   // steps 1, 2, 3 fade up in turn (about 0.5s in all)
 tick(); setInterval(tick, 30000); restore(); syncLib(); lastSaved = snapshot(); render();
 window.__test = async (files, step) => { await importFiles(files, step); return $("log").textContent + "\nSTATUS: " + $("status").textContent; };
 window.__state = () => ({ summary: [...document.querySelectorAll("#summary .num")].map(b => b.querySelector(".l").textContent + "=" + b.querySelector(".v").dataset.n).join(" | "), tabs: [...document.querySelectorAll("#tabs .tab")].map(b => b.textContent).join(" | ") });
