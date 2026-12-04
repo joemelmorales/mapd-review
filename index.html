@@ -330,7 +330,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.5 &middot; Dec 3, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.6 &middot; Dec 4, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -581,7 +581,20 @@ function knownAgents(c) { const since = isoOf(new Date(Date.now() - 45 * 864e5))
 function hasRecentAetna(agent, report) { const since = isoOf(new Date(Date.now() - Math.max(1, S.maxAge) * 864e5)); return BOOK.some(b => b.Carrier === "Aetna" && b.Report === report && same(b.PortalAgent, agent) && b.ExportDate >= since); }
 
 // ======================= compare a CRM file =======================
-const RESULTS = {}; let LAST_STATS = {};
+const RESULTS = {}; let LAST_STATS = {}, LATE_FOUND = [];
+// v7.6: a customer on the Not found in CRM list who shows up in a later CRM file (entered late) - find their CRM row
+// Medicare Number first, then the name: exact, words in another order, first + last name (middle names left out), or 1 letter off
+function crmHit(name, med, rows) {
+  const nn = normName(name), md = String(med || "").toUpperCase().replace(/[\s-]/g, ""); if (!nn && !md) return null;
+  if (md) { const r = rows.find(o => o.Med === md); if (r) return [r, "Medicare Number"]; }
+  if (!nn) return null;
+  let h = rows.filter(o => o.NN === nn); if (h.length) return [h[0], "name"];
+  const srt = s => s.split(" ").sort().join(" "), k = srt(nn); h = rows.filter(o => o.NN && srt(o.NN) === k); if (h.length === 1) return [h[0], "name, words in another order"];
+  const w = nn.split(" ").filter(x => x.length > 1);
+  if (w.length >= 2) { const f = w[0], l = w[w.length - 1]; h = rows.filter(o => { const ow = o.NN.split(" "); return ow.length >= 2 && ow.includes(f) && ow.includes(l); }); if (h.length === 1) return [h[0], "first and last name"]; }
+  if (nn.length >= 8) { h = rows.filter(o => o.NN && Math.abs(o.NN.length - nn.length) <= 1 && lev(o.NN, nn) <= 1); if (h.length === 1) return [h[0], `name 1 letter off (CRM: ${h[0].Name})`]; }
+  return null;
+}
 function compare(carrier, agents) {
   const cf = CRM[carrier], g = cf.grid, CT = CARTXT[carrier], log = [];
   const agentSet = new Set(agents.map(a => a.toLowerCase())), focus = agentSet.size > 0, has = a => agentSet.has(String(a).toLowerCase());
@@ -603,6 +616,10 @@ function compare(carrier, agents) {
     if (near.length === 1) return { hits: byName.get(near[0]), how: `name 1 letter off (portal: ${near[0]})` };
     const w = o.NN.split(" ").filter(Boolean);
     if (w.length >= 2) { const part = [...byName.keys()].filter(k => { const pw = k.split(" "); return pw.length >= 2 && pw[0] === w[0] && (pw.includes(w[w.length - 1]) || w.includes(pw[pw.length - 1])); }); if (part.length === 1) return { hits: byName.get(part[0]), how: `name partly matches (portal: ${part[0]})` }; }
+    // v7.6: names typed another way in the CRM, e.g. "SMITH, JOHN A" for portal "JOHN SMITH"
+    const srt = x => x.split(" ").sort().join(" "), sw = [...byName.keys()].filter(k => srt(k) === srt(o.NN));
+    if (sw.length === 1) return { hits: byName.get(sw[0]), how: `name, words in another order (portal: ${sw[0]})` };
+    if (w.length >= 2) { const fl = [...byName.keys()].filter(k => { const pw = k.split(" ").filter(x => x.length > 1); return pw.length >= 2 && w.includes(pw[0]) && w.includes(pw[pw.length - 1]); }); if (fl.length === 1) return { hits: byName.get(fl[0]), how: `first and last name (portal: ${fl[0]})` }; }
     return null;
   };
   const agentOf = (o, b) => OVR[ovKey(carrier, o.Pol)] || b.PortalAgent;
@@ -649,7 +666,8 @@ function compare(carrier, agents) {
   // an earlier CRM file only counts when it was for a different date - for today's date(s) the CRM file just loaded is what counts
   const doneBefore = d => !!d && !crmDays.has(d);
   if (crmDays.size) {
-    onlyPortal = book.filter(b => !matched.has(b.Key) && crmDays.has(b.SignedDate) && !doneBefore(seen.names[b.Customer]) && !(b.MedicareNumber && doneBefore(seen.meds[b.MedicareNumber])) && (!focus || has(b.PortalAgent)))
+    const crmAll = all.filter(o => o.Car === CT);
+    onlyPortal = book.filter(b => !matched.has(b.Key) && crmDays.has(b.SignedDate) && !crmHit(b.Customer, b.MedicareNumber, crmAll) && !doneBefore(seen.names[b.Customer]) && !(b.MedicareNumber && doneBefore(seen.meds[b.MedicareNumber])) && (!focus || has(b.PortalAgent)))
       .filter((b, i, a) => a.findIndex(x => x.Customer === b.Customer && x.PortalAgent === b.PortalAgent) === i)
       .sort((a, b) => (a.PortalAgent + a.Customer).localeCompare(b.PortalAgent + b.Customer));
   }
@@ -699,11 +717,17 @@ function compare(carrier, agents) {
     const info = { PortalColumns: b.Raw || null, PortalFile: b.ExportFile || "", Details: det, Date: b.SignedDate, Effective: b.EffectiveDate, PortalStatus: b.Status || b.PortalStatus, PortalRaw: b.PortalStatus, Reason: b.StatusReason || "", Medicare: b.MedicareNumber || "", MemberID: b.MemberID || "", AppID: b.ApplicationID || "", DOB: b.DOB || "", Report: b.Report || "", PortalFileDate: String(b.ExportDate || "").slice(0, 10), CrmFile: cf.name };
     const e = MISS.find(m => m.Type === "Missing from the CRM" && m.Carrier === carrier && m.State !== "Resolved" && m.Customer === b.Customer && m.Agent === b.PortalAgent);
     if (!e) MISS.push({ Type: "Missing from the CRM", Carrier: carrier, Customer: b.Customer, Policy: "", Agent: b.PortalAgent, ...info, Found: today, State: "Open", SeenOn: "" }); else Object.assign(e, info); }
-  const crmNames = new Set(all.filter(o => o.Car === CT).map(o => o.NN)), nowFound = new Set(mine.filter(o => o.F).map(o => o.Pol)); let cleared = 0;
+  const crmRows = all.filter(o => o.Car === CT), crmNames = new Set(crmRows.map(o => o.NN)), nowFound = new Set(mine.filter(o => o.F).map(o => o.Pol)); let cleared = 0;
   for (const m of MISS.filter(m => m.Carrier === carrier && m.State !== "Resolved" && m.State !== "Deleted")) {
     if (m.Type === "Missing from the portal" && m.Policy && (nowFound.has(m.Policy) || MAN[ovKey(carrier, m.Policy)])) { m.State = "Resolved"; m.SeenOn = today; m.ResolvedOn = today; m.ResolvedHow = nowFound.has(m.Policy) ? "turned up in a portal file" : "status entered by you"; cleared++; }
-    else if (m.Type === "Missing from the CRM" && (crmNames.has(m.Customer) || book.some(b => b.Customer === m.Customer && b.PortalAgent === m.Agent && matched.has(b.Key)))) { m.State = "Resolved"; m.SeenOn = today; m.ResolvedOn = today; m.ResolvedHow = "now in the CRM file"; cleared++; }
+    else if (m.Type === "Missing from the CRM") {
+      const hit = crmHit(m.Customer, m.Medicare, crmRows) || (crmNames.has(m.Customer) || book.some(b => b.Customer === m.Customer && b.PortalAgent === m.Agent && matched.has(b.Key)) ? [null, "name"] : null);
+      if (hit) { const r = hit[0]; m.State = "Resolved"; m.SeenOn = today; m.ResolvedOn = today; m.ResolvedHow = `now in the CRM file ${cf.name} (matched by ${hit[1]})`; if (r) { m.Policy = r.Pol; m.CrmAgent = r.Aor; m.CrmSold = r.Sold; } cleared++; LATE_FOUND.push(`${m.Customer} (${carrier})`); }
+    }
   }
+  // the ones you added by hand to the Not found in CRM list
+  for (const a of ADDED.filter(a => a.Carrier === carrier && !a.ResolvedOn)) { const hit = crmHit(a.Customer, a.Medicare, crmRows); if (!hit) continue; const r = hit[0];
+    a.ResolvedOn = today; a.ResolvedHow = `now in the CRM file ${cf.name} (matched by ${hit[1]})`; a.Policy = r.Pol; a.CrmAgent = r.Aor; cleared++; LATE_FOUND.push(`${a.Customer} (${carrier})`); }
   // progress per agent
   LAST_STATS = {};
   const groups = {}; for (const o of mine) { const a = o.Aor || "(no Agent of Record)"; (groups[a] ||= []).push(o); }
@@ -719,6 +743,7 @@ function compare(carrier, agents) {
   log.push(`  Wrong Agent of Record?: ${fixAor.length}` + (fixAor.length ? "  - " + fixAor.map(a => `${a.Customer} (CRM: ${a.Crm}, portal: ${a.Real})`).join(", ") : ""));
   if (fixedNow.length) log.push("  Agent of Record now fixed in the CRM: " + fixedNow.join("; "));
   if (cleared) log.push(`  Cleared from the Missing lists (they turned up): ${cleared}`);
+  { const late = LATE_FOUND.filter(x => x.endsWith(`(${carrier})`)); if (late.length) log.push(`  Now in the CRM (were on the Not found in CRM list): ${late.join(", ")}`); }
   log.push(`  Changed rows for the CRM: ${ready.length} - check the result file, then click 'Export CSV'`);
   return { log, model };
 }
@@ -820,7 +845,7 @@ function notInCrmRows() {
     if (!shows(c)) continue;
     for (const m of MISS) if (m.Type === "Missing from the CRM" && m.Carrier === c && m.State !== "Resolved" && m.State !== "Deleted" && onDate(m.Date || "")) push(c, { Customer: m.Customer, Agent: m.Agent, Status: m.PortalStatus || (m.Details || "").replace(/^On .*?'s portal: /, "").split(",")[0], Signed: m.Date || "", Effective: m.Effective || "", Medicare: m.Medicare, MemberID: m.MemberID, AppID: m.AppID, DOB: m.DOB, PortalStatus: m.PortalRaw, Reason: m.Reason, Report: m.Report, Exported: m.PortalFileDate }, m);
     const res = RESULTS[c]; if (res && res.notInCrm) for (const r of res.notInCrm) if (onDate(r.Signed)) push(c, r, MISS.find(x => x.Type === "Missing from the CRM" && x.Carrier === c && x.Customer === r.Customer && x.Agent === r.Agent && x.State !== "Resolved"));
-    ADDED.forEach((a, i) => { if (a.Carrier === c && onDate(a.Signed)) out.push({ ...a, Added: true, AI: i, Done: !!a.Done }); });
+    ADDED.forEach((a, i) => { if (a.Carrier === c && !a.ResolvedOn && onDate(a.Signed)) out.push({ ...a, Added: true, AI: i, Done: !!a.Done }); });
   }
   return out.sort((a, b) => a.Carrier.localeCompare(b.Carrier) || (b.Signed || "").localeCompare(a.Signed || "") || String(a.Agent).localeCompare(String(b.Agent)) || a.Customer.localeCompare(b.Customer));
 }// every customer of the loaded CRM file(s) whose Carrier Portal Status is blank (all = every customer)
@@ -836,7 +861,7 @@ function notFilledRows(all) {
 // every customer ever found missing (both lists, every day and CRM file), plus the ones added by hand
 function historyRows() {
   const out = MISS.filter(m => m.State !== "Deleted" && shows(m.Carrier) && onDate(m.Date || "") && !(m.Type === "Missing from the portal" && str(m.CrmStatus))).map(m => ({ ...m, I: MISS.indexOf(m), List: m.Type === "Missing from the CRM" ? "Not found in CRM" : "Not found on portal", State: m.State === "Seen" ? "Done" : m.State }));
-  ADDED.forEach((a, i) => { if (shows(a.Carrier) && onDate(a.Signed)) out.push({ Type: "Missing from the CRM", List: "Not found in CRM", Carrier: a.Carrier, Customer: a.Customer, Agent: a.Agent, Policy: "", Date: a.Signed, Effective: a.Effective, PortalStatus: a.Status, Details: a.Note ? "Added by you: " + a.Note : "Added by you", Found: a.Found || "", State: a.Done ? "Done" : "Open", AI: i, Added: true }); });
+  ADDED.forEach((a, i) => { if (shows(a.Carrier) && onDate(a.Signed)) out.push({ Type: "Missing from the CRM", List: "Not found in CRM", Carrier: a.Carrier, Customer: a.Customer, Agent: a.Agent, Policy: "", Date: a.Signed, Effective: a.Effective, PortalStatus: a.Status, Details: a.Note ? "Added by you: " + a.Note : "Added by you", Found: a.Found || "", State: a.ResolvedOn ? "Resolved" : a.Done ? "Done" : "Open", Policy: a.Policy || "", ResolvedOn: a.ResolvedOn || "", ResolvedHow: a.ResolvedHow || "", AI: i, Added: true }); });
   return out.sort((a, b) => (b.Found || "").localeCompare(a.Found || "") || a.Carrier.localeCompare(b.Carrier) || a.Agent.localeCompare(b.Agent) || a.Customer.localeCompare(b.Customer));
 }
 function missing(type) { return MISS.filter(m => m.Type === type && m.State !== "Resolved" && m.State !== "Deleted" && shows(m.Carrier)); }
@@ -961,7 +986,7 @@ function renderPanel() {
       <label class="small">List ${sel("hList", histList, [["All", "Both lists"], ["Not found on portal", "Not found on portal"], ["Not found in CRM", "Not found in CRM"]])}</label>
       <label class="small">Show ${sel("hState", histState, [["Open", "Open"], ["Done", "Done"], ["Resolved", "Resolved"], ["All", "All"]])}</label>
       <button class="btn" id="btnHist" style="padding:6px 12px;font-size:13px">Download this list (Excel)</button></div>` +
-      table(["", "List", ...(car ? ["Carrier"] : []), "Customer", "Agent of Record", "CRM Policy #", "Date sold / signed", "Status", `Found ${sel("hFound", histFound, [["All", "All"], ...founds.map(d => [d, fmtDate(d)])])}`, "Resolved", "From CRM file", ""], rows.map(h => `<tr><td>${h.Added ? `<input type="checkbox" data-ai="${h.AI}" ${h.State === "Done" ? "checked" : ""} title="Done" aria-label="Done: ${esc(h.Customer)}">` : h.State === "Resolved" ? "" : `<input type="checkbox" data-i="${h.I}" ${h.State === "Done" ? "checked" : ""} title="Done" aria-label="Done: ${esc(h.Customer)}">`}</td><td><span class="tag2 ${h.List === "Not found in CRM" ? "t-blue" : "t-red"}">${h.List}</span>${h.State === "Resolved" ? ' <span class="tag2 t-green">Resolved</span>' : h.State === "Done" ? ' <span class="tag2 t-grey">Done</span>' : ""}</td>${car ? `<td>${h.Carrier}</td>` : ""}<td><b>${esc(h.Customer)}</b></td><td>${esc(h.Agent)}</td><td>${esc(h.Policy || "")}</td><td>${fmtDate(h.Date || "")}</td><td>${h.List === "Not found in CRM" ? statusTag(h.PortalStatus || "") : (h.CrmStatus ? statusTag(h.CrmStatus) : '<span class="muted">-</span>')}</td><td>${fmtDate(h.Found || "")}</td><td class="small">${h.ResolvedOn ? fmtDate(h.ResolvedOn) + (h.ResolvedHow ? " - " + esc(h.ResolvedHow) : "") : ""}</td><td class="small muted">${esc(h.CrmFile || "")}</td><td style="white-space:nowrap">${h.CrmColumns || h.PortalColumns ? `<button class="link all-cols" data-i="${h.I}">All columns</button> ` : ""}${h.Added ? "" : `<button class="icon-btn del del-miss" data-i="${h.I}" title="Delete" aria-label="Delete ${esc(h.Customer)}">${ICON_DEL}</button>`}</td></tr>`), "");
+      table(["", "List", ...(car ? ["Carrier"] : []), "Customer", "Agent of Record", "CRM Policy #", "Date sold / signed", "Status", `Found ${sel("hFound", histFound, [["All", "All"], ...founds.map(d => [d, fmtDate(d)])])}`, "Resolved", "From CRM file", ""], rows.map(h => `<tr><td>${h.Added && h.State === "Resolved" ? "" : h.Added ? `<input type="checkbox" data-ai="${h.AI}" ${h.State === "Done" ? "checked" : ""} title="Done" aria-label="Done: ${esc(h.Customer)}">` : h.State === "Resolved" ? "" : `<input type="checkbox" data-i="${h.I}" ${h.State === "Done" ? "checked" : ""} title="Done" aria-label="Done: ${esc(h.Customer)}">`}</td><td><span class="tag2 ${h.List === "Not found in CRM" ? "t-blue" : "t-red"}">${h.List}</span>${h.State === "Resolved" ? ' <span class="tag2 t-green">Resolved</span>' : h.State === "Done" ? ' <span class="tag2 t-grey">Done</span>' : ""}</td>${car ? `<td>${h.Carrier}</td>` : ""}<td><b>${esc(h.Customer)}</b></td><td>${esc(h.Agent)}</td><td>${esc(h.Policy || "")}</td><td>${fmtDate(h.Date || "")}</td><td>${h.List === "Not found in CRM" ? statusTag(h.PortalStatus || "") : (h.CrmStatus ? statusTag(h.CrmStatus) : '<span class="muted">-</span>')}</td><td>${fmtDate(h.Found || "")}</td><td class="small">${h.ResolvedOn ? fmtDate(h.ResolvedOn) + (h.ResolvedHow ? " - " + esc(h.ResolvedHow) : "") : ""}</td><td class="small muted">${esc(h.CrmFile || "")}</td><td style="white-space:nowrap">${h.CrmColumns || h.PortalColumns ? `<button class="link all-cols" data-i="${h.I}">All columns</button> ` : ""}${h.Added ? "" : `<button class="icon-btn del del-miss" data-i="${h.I}" title="Delete" aria-label="Delete ${esc(h.Customer)}">${ICON_DEL}</button>`}</td></tr>`), "");
     $("hList").onchange = () => { histList = $("hList").value; renderPanel(); }; $("hState").onchange = () => { histState = $("hState").value; renderPanel(); }; if ($("hFound")) $("hFound").onchange = () => { histFound = $("hFound").value; renderPanel(); };
     $("btnHist").onclick = () => exportHistory(rows);
     p.querySelectorAll(".all-cols").forEach(b => b.onclick = () => { const m = MISS[+b.dataset.i]; if (!m) return; const w = document.createElement("div");
@@ -1147,7 +1172,7 @@ async function importFiles(files, step) {
     }
     if (exports.length) { importExports(exports).forEach(write); }
     // check every carrier that has a CRM file and was touched now, against every agent whose export is in the list
-    const plan = CARRIERS.filter(c => CRM[c] && ((crm && c in crm.crmCarriers) || exports.some(x => x.kind === c)));
+    const plan = CARRIERS.filter(c => CRM[c] && ((crm && c in crm.crmCarriers) || exports.some(x => x.kind === c))); LATE_FOUND = [];
     for (const c of plan) { const agents = checkAgents(c); if (!agents.length) continue; const { log, model } = compare(c, agents); log.forEach(write); if (model) { RESULTS[c] = model; Object.assign(CRM[c].stats, LAST_STATS); } }
     const notCrm = [...new Set(exports.filter(x => !CRM[x.kind]).map(x => x.kind))];
     COUNT_ZERO = true; persist(); render();
@@ -1156,6 +1181,7 @@ async function importFiles(files, step) {
     if (exports.length) msg.push(`${exports.length} portal export(s) added.`);
     if (notCrm.length) msg.push(`No ${notCrm.join(" / ")} CRM file yet. Import it in step 1 to check these exports.`);
     if (aetnaNotes.length) msg.push(...aetnaNotes);
+    if (LATE_FOUND.length) msg.push(`Now in the CRM: ${LATE_FOUND.length} customer(s) from the Not found in CRM list are in this CRM file now (${LATE_FOUND.join(", ")}). They were matched and moved to History as Resolved.`);
     $("status").textContent = msg.join(" ");
   } catch (e) { write("Something went wrong: " + e.message); $("status").textContent = "Something went wrong. See Details below."; console.error(e); }
   finally { busy = false; }
@@ -1373,7 +1399,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "7.5";
+const APP_VERSION = "7.6";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
