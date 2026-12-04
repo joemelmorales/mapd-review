@@ -100,13 +100,8 @@ body{background:var(--bg);-webkit-font-smoothing:antialiased}
 .card{border-radius:var(--radius)}
 h2{letter-spacing:-.01em}
 
-/* Aceternity: dark header with grid background + spotlight glow */
 header{position:relative;overflow:hidden;background:#09090b;border-bottom:1px solid #27272a}
-header::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:32px 32px;-webkit-mask-image:radial-gradient(ellipse 70% 120% at 50% 0%,#000 30%,transparent 75%);mask-image:radial-gradient(ellipse 70% 120% at 50% 0%,#000 30%,transparent 75%);pointer-events:none}
-header::after{content:"";position:absolute;width:620px;height:300px;left:-120px;top:-190px;background:radial-gradient(closest-side,rgba(99,102,241,.38),transparent);filter:blur(10px);pointer-events:none;animation:spot 9s ease-in-out infinite alternate}
-@keyframes spot{to{transform:translateX(min(60vw,700px))}}
 header .wrap{position:relative;z-index:1}
-header h1{background:linear-gradient(180deg,#fff 30%,#a1a1aa);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-.02em;font-size:21px}
 header .tag{color:#a1a1aa}header .date{color:#d4d4d8}
 .gear{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:8px;transition:background .15s,border-color .15s,transform .1s}
 .gear:hover:not(:disabled){background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25)}
@@ -118,17 +113,10 @@ header .tag{color:#a1a1aa}header .date{color:#d4d4d8}
 /* Uiverse: animated drop zone */
 .drop{border:1.5px dashed #d4d4d8;background:repeating-linear-gradient(135deg,#fff 0 12px,#fafafa 12px 24px);border-radius:var(--radius);transition:border-color .2s,background .2s,transform .15s,box-shadow .2s}
 .drop:hover,.drop.over{border-color:var(--blue);background:var(--blue-soft);box-shadow:var(--ring);transform:translateY(-1px)}
-.drop.over{animation:dash 1s linear infinite}
-@keyframes dash{50%{border-color:#93c5fd}}
 .drop b::before{content:"\2191";display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#18181b;color:#fff;font-size:12px;margin-right:8px;vertical-align:1px;transition:transform .2s}
-.drop:hover b::before{transform:translateY(-2px)}
 .file{background:#fff;border:1px solid var(--line);border-radius:8px}
 
-/* Aceternity: summary cards with hover glow + gradient border */
 .num{position:relative;border-radius:var(--radius);transition:transform .2s,box-shadow .2s,border-color .2s;isolation:isolate}
-.num::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(135deg,#6366f1,#22d3ee,#a855f7);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .25s;pointer-events:none}
-.num:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg);border-color:transparent}
-.num:hover::before{opacity:1}
 .num .v{letter-spacing:-.02em}
 
 /* shadcn/ui: Tabs as a segmented TabsList */
@@ -178,8 +166,6 @@ tr:hover td{background:#fafafa}
 .btn.primary{background:#18181b;border-color:#18181b}
 .btn.primary:hover:not(:disabled){background:#27272a}
 .btn.green{background:#16a34a;border-color:#16a34a}
-.btn.primary::after,.btn.green::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transform:skewX(-20deg);transition:left .6s}
-.btn.primary:hover:not(:disabled)::after,.btn.green:hover:not(:disabled)::after{left:130%}
 .btn:focus-visible,.tab:focus-visible,.pill-btn:focus-visible,.mini:focus-visible,.gear:focus-visible{outline:none;box-shadow:var(--ring)}
 .mini{border-radius:6px;box-shadow:var(--shadow-sm);transition:border-color .15s,color .15s,background .15s}
 .mini:hover:not(:disabled){background:var(--blue-soft)}
@@ -231,70 +217,36 @@ header .nav a:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(147,197,253,.
 .marx-sel{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:#fff;min-width:190px}
 .marx-sel.changed{border-color:#93c5fd;background:#eff6ff}
 @media (max-width:760px){header .nav{margin-left:0;order:3}}
-/* ===== v6.9: glass + gradients + motion (UI UX Pro Max glassmorphism rules; 21st.dev-style aurora, number ticker, gradient border) ===== */
-:root{--glass:rgba(255,255,255,.78);--glass-strong:rgba(255,255,255,.88);--glass-line:rgba(255,255,255,.7);--glass-edge:rgba(15,23,42,.07);--blur:16px;
---muted:#52525b;--grad:linear-gradient(135deg,#4f46e5,#7c3aed);--grad-green:linear-gradient(135deg,#047857,#0f766e);--ease-out:cubic-bezier(.16,1,.3,1);--t-fast:.15s;--t-med:.32s}
-body{background:#f4f6fb}
-/* aurora background behind the glass */
-body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
-  background:radial-gradient(38% 32% at 18% 22%,rgba(99,102,241,.22),transparent 70%),radial-gradient(32% 30% at 82% 14%,rgba(34,211,238,.18),transparent 70%),radial-gradient(36% 34% at 70% 78%,rgba(168,85,247,.16),transparent 70%),radial-gradient(30% 28% at 12% 86%,rgba(16,185,129,.12),transparent 70%);
-  filter:blur(30px);animation:aurora 26s ease-in-out infinite alternate}
-@keyframes aurora{50%{transform:translate3d(3%,-2%,0) scale(1.05)}100%{transform:translate3d(-3%,2%,0) scale(1.02)}}
-/* frosted glass surfaces (text stays on 72-88% white for 4.5:1 contrast) */
-.card,.num,.panel,.saved-row,.file,.pills,.tabs{background:var(--glass);-webkit-backdrop-filter:blur(var(--blur)) saturate(150%);backdrop-filter:blur(var(--blur)) saturate(150%);border-color:var(--glass-edge);box-shadow:0 1px 0 var(--glass-line) inset,0 8px 24px -12px rgba(30,41,59,.18)}
-.panel{background:var(--glass-strong)}
-.tabs{background:rgba(244,244,245,.75)}
-th{background:rgba(250,250,252,.94);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.actions{background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(var(--blur)) saturate(150%);backdrop-filter:blur(var(--blur)) saturate(150%);border-top-color:var(--glass-edge);box-shadow:0 -10px 30px -18px rgba(30,41,59,.25)}
-.box{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-color:var(--glass-line)}
-.drop{background:rgba(255,255,255,.55)}
-.drop:hover,.drop.over{background:rgba(239,246,255,.8)}
-/* header: gradient hairline */
-header{box-shadow:0 1px 0 rgba(255,255,255,.04)}
-header .wrap::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,#6366f1 20%,#22d3ee 50%,#a855f7 80%,transparent);opacity:.8}
-/* gradients on the badges and main buttons */
-.step-n{background:var(--grad);box-shadow:0 4px 12px -4px rgba(79,70,229,.55)}
-.btn.primary{background:var(--grad);border-color:transparent;box-shadow:0 6px 18px -8px rgba(79,70,229,.7)}
-.btn.primary:hover:not(:disabled){background:linear-gradient(135deg,#4338ca,#6d28d9)}
-.btn.green{background:var(--grad-green);border-color:transparent;box-shadow:0 6px 18px -8px rgba(4,120,87,.7)}
-.btn.green:hover:not(:disabled){background:linear-gradient(135deg,#065f46,#115e59)}
-.btn:disabled{box-shadow:none}
-.pill-btn.on,.tab.on .c{background:var(--grad)}
-.tab.on{box-shadow:0 4px 14px -6px rgba(79,70,229,.35),0 1px 2px rgba(0,0,0,.06)}
-/* summary numbers: gradient within each meaning colour (large bold text, 3:1+) */
-.num .v{background-clip:text;-webkit-background-clip:text;color:transparent;font-size:28px}
-.num.g .v{background-image:linear-gradient(135deg,#047857,#059669)}.num.a .v{background-image:linear-gradient(135deg,#b45309,#d97706)}
-.num.r .v{background-image:linear-gradient(135deg,#b91c1c,#dc2626)}.num.p .v{background-image:linear-gradient(135deg,#6d28d9,#7c3aed)}
-.num:not(.g):not(.a):not(.r):not(.p) .v{background-image:linear-gradient(135deg,#18181b,#52525b)}
-.num::after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:currentColor;opacity:0;transform:scaleX(.4);transition:opacity var(--t-med) var(--ease-out),transform var(--t-med) var(--ease-out)}
-.num.g{color:#059669}.num.a{color:#d97706}.num.r{color:#dc2626}.num.p{color:#7c3aed}
-.num .l{color:var(--muted)}
-.num:hover::after{opacity:.9;transform:scaleX(1)}
-/* rows */
-tbody tr{transition:background var(--t-fast)}
-tr:hover td{background:rgba(238,242,255,.55)}
-/* motion: first load (stagger 40ms), tab change, modal */
-@keyframes fadeUp{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
-body.intro .steps>.card,body.intro .section-h,body.intro .num,body.intro .bar,body.intro .tabs,body.intro .panel,body.intro #marxView>*{animation:fadeUp .5s var(--ease-out) both}
-body.intro .steps>.card:nth-child(2){animation-delay:.04s}body.intro .section-h{animation-delay:.08s}
-body.intro .num:nth-child(1){animation-delay:.12s}body.intro .num:nth-child(2){animation-delay:.16s}body.intro .num:nth-child(3){animation-delay:.2s}body.intro .num:nth-child(4){animation-delay:.24s}body.intro .num:nth-child(5){animation-delay:.28s}
-body.intro .bar{animation-delay:.3s}body.intro .tabs{animation-delay:.34s}body.intro .panel{animation-delay:.38s}
+/* v7.2 plain look: white cards, solid colours, one blue accent */
+:root{--muted:#52525b}
+body{background:#f6f7f9}
+header{border-bottom:1px solid #27272a}
 .steps{align-items:start}
-.panel.swap>*{animation:fadeUp .24s var(--ease-out) both}
-.modal.on{animation:fadeIn .18s ease-out}@keyframes fadeIn{from{opacity:0}}
-/* v7.0 - 21st.dev "Animated Tabs" (pill indicator slides to the open list) + "Halo Dropzone" (glowing trail runs round the drop box) */
+.card,.num,.panel,.saved-row,.file,.pills{background:#fff;border-color:var(--line);box-shadow:var(--shadow-sm)}
+.tabs{background:var(--grey-soft)}
+.actions{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+.drop{background:#fff}
+.drop:hover,.drop.over{background:var(--blue-soft);border-color:var(--blue);transform:none}
+.drop.over{border-style:solid}
+.step-n{background:#18181b;box-shadow:none}
+.btn.primary{background:var(--blue);border-color:var(--blue)}
+.btn.primary:hover:not(:disabled){background:#1d4ed8}
+.btn.green{background:#047857;border-color:#047857}
+.btn.green:hover:not(:disabled){background:#065f46}
+.pill-btn.on,.tab.on .c{background:#18181b;color:#fff}
+.num .v{font-size:28px;letter-spacing:-.01em}
+.num.g .v{color:#047857}.num.a .v{color:#b45309}.num.r .v{color:#b91c1c}.num.p .v{color:#6d28d9}
+.num:hover{border-color:#a1a1aa;box-shadow:var(--shadow)}
+tr:hover td{background:#f4f4f5}
+.modal.on .box{animation:none}
+.modal.on{animation:fadeIn .15s ease-out}@keyframes fadeIn{from{opacity:0}}
+/* the white highlight moves to the open tab */
 .tabs{position:relative}
 .tab{position:relative;z-index:1}
 .tabs .tab.on{background:transparent;box-shadow:none}
-.tab-ind{position:absolute;left:0;top:0;z-index:0;border-radius:7px;background:#fff;box-shadow:0 4px 14px -6px rgba(79,70,229,.35),0 1px 2px rgba(0,0,0,.06);pointer-events:none}
-.tab-ind.go{transition:transform .34s cubic-bezier(.34,1.25,.64,1),width .34s cubic-bezier(.34,1.25,.64,1),height .2s}
-@property --halo{syntax:"<angle>";inherits:false;initial-value:0deg}
-.drop{position:relative;isolation:isolate}
-.drop::after{content:"";position:absolute;inset:-1.5px;border-radius:inherit;padding:2px;background:conic-gradient(from var(--halo),transparent 0 62%,#a5b4fc 76%,#6366f1 88%,#7c3aed 96%,transparent);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .25s;pointer-events:none}
-.drop:hover::after,.drop.over::after,.drop:focus-visible::after{opacity:1;animation:halo 2.2s linear infinite}
-.drop.over{box-shadow:0 0 0 4px rgba(99,102,241,.14),0 14px 34px -14px rgba(124,58,237,.5)}
-@keyframes halo{to{--halo:360deg}}
-@media (forced-colors:active){.num .v{color:CanvasText;background:none}.tab-ind{border:2px solid Highlight}.drop::after{display:none}}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.tab-ind{position:absolute;left:0;top:0;z-index:0;border-radius:7px;background:#fff;box-shadow:var(--shadow);pointer-events:none}
+.tab-ind.go{transition:transform .2s ease-out,width .2s ease-out,height .2s ease-out}
+@media (forced-colors:active){.num .v{color:CanvasText;background:none}.tab-ind{border:2px solid Highlight}}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -347,7 +299,7 @@ body.intro .bar{animation-delay:.3s}body.intro .tabs{animation-delay:.34s}body.i
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.1 &middot; Dec 3, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.2 &middot; Dec 3, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -1375,7 +1327,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "7.1";
+const APP_VERSION = "7.2";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
