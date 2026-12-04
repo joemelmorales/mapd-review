@@ -330,7 +330,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.6 &middot; Dec 4, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.7 &middot; Dec 4, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -603,6 +603,12 @@ function compare(carrier, agents) {
   for (let r = 1; r < g.length; r++) {
     const v = Array.from({ length: 20 }, (_, i) => g[r][i] ?? null); if (!(str(v[0]) + str(v[5]))) continue;
     all.push({ Row: r + 1, Vals: v, Pol: str(v[0]), Aor: str(v[4]), Sell: str(v[2]), Name: str(v[5]), NN: normName(v[5]), Car: str(v[6]), Med: str(v[7]).toUpperCase().replace(/[\s-]/g, ""), Eff: iso(v[8]), Sold: iso(v[1]), K: str(v[10]), M: str(v[12]), N: str(v[13]) });
+  }
+  // v7.6: customers on the Not found in CRM list who are in this CRM file now - give them the Agent of Record picked for them on that list
+  { const crmC = all.filter(o => o.Car === CT && o.Pol);
+    const give = (name, med, agent, status) => { const h = crmHit(name, med, crmC); if (!h || !agent) return; const o = h[0], key = ovKey(carrier, o.Pol); if (!OVR[key] && !same(o.Aor, agent)) OVR[key] = agent; if (status && !MAN[key]) MAN[key] = { Status: status, Note: "From the Not found in CRM list", On: todayIso() }; };
+    for (const m of MISS) if (m.Type === "Missing from the CRM" && m.Carrier === carrier && m.State !== "Resolved" && m.State !== "Deleted") { const ed = NIC[nicKey(carrier, m.Customer, m.Agent)]; if (ed && ed.Agent && !same(ed.Agent, m.Agent)) give(m.Customer, m.Medicare, ed.Agent); }
+    for (const a of ADDED) if (a.Carrier === carrier && !a.ResolvedOn) give(a.Customer, a.Medicare, a.Agent, a.Status);
   }
   let mine = all.filter(o => o.Car === CT);
   if (!mine.length) { log.push(`This CRM file has no ${CT} customers.`); return { log }; }
@@ -1399,7 +1405,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "7.6";
+const APP_VERSION = "7.7";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
