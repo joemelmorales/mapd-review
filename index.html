@@ -330,7 +330,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.9.3 &middot; Dec 4, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 7.9.4 &middot; Dec 4, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -979,7 +979,7 @@ function render() {
   // tabs
   const hist = historyRows(), histOpen = hist.filter(h => h.State === "Open").length;
   const ncp = notCpRows(); if (!ncp.length && tab === "notcp") tab = "notfilled";
-  const counts = { history: histOpen, notfilled: nfOpen, notcp: ncp.length, customers: matched, notonportal: mPortal, notincrm: mCrm, wrong, agents: agentRows().length };
+  const counts = { history: histOpen, notfilled: nfOpen, notcp: ncp.filter(r => r.State !== "now").length, customers: matched, notonportal: mPortal, notincrm: mCrm, wrong, agents: agentRows().length };
   const names = { notfilled: "Not filled yet", ...(ncp.length ? { notcp: "Not on Carrier Portal" } : {}), customers: "Matched", notonportal: "Not found on portal", notincrm: "Not found in CRM", wrong: "Wrong Agent of Record", history: "Missing history", agents: "Agents" };
   $("tabs").innerHTML = Object.keys(names).map(k => `<button class="tab${k === tab ? " on" : ""}" data-t="${k}" role="tab" id="tab-${k}" aria-selected="${k === tab}" aria-controls="panel" tabindex="${k === tab ? 0 : -1}">${names[k]}<span class="c">${counts[k]}</span></button>`).join("");
   $("panel").setAttribute("aria-labelledby", "tab-" + tab);
@@ -1012,10 +1012,10 @@ function renderPanel() {
     p.innerHTML = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "Agent of Record", "Date sold", "Effective date", "Carrier Portal Status in the CRM", "What the page found"], rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${esc(r.Agent)}</td><td>${fmtDate(r.Sold)}</td><td>${fmtDate(r.Effective)}</td><td><span class="tag2 t-amber">blank</span></td><td>${r.WillFill ? `${statusTag(r.Status)} <span class="small muted">${r.Manual ? "entered by you" : "from the portal"}, goes into the result file and CSV</span>` : r.Checked ? '<span class="tag2 t-red">Not found on portal</span> <button class="link set-status" data-c="' + r.Carrier + '" data-p="' + esc(r.Policy) + '" data-n="' + esc(r.Customer) + '">Enter status</button>' : `<span class="tag2 t-grey">no portal file for ${esc(r.Agent)} yet</span>`}</td></tr>`),
       `This CRM file has ${all.length} customer${all.length === 1 ? "" : "s"}: <b>${filledN}</b> already filled in, <b>${nf.length}</b> still blank` + (willN ? ` (<b>${willN}</b> of them get their status from the portal now, <b>${nf.length - willN}</b> still need one).` : ".") + " Re-import an older CRM export here to see what is still left for that day.");
   } else if (tab === "notcp") {
-    const all = notCpRows(), rows = filterRows(all, ["Customer", "Agent", "Policy", "Status", "Portal"]), n = k => all.filter(r => r.State === k).length;
+    const all = notCpRows(), rows = filterRows(all.filter(r => r.State !== "now"), ["Customer", "Agent", "Policy", "Status", "Portal"]), n = k => all.filter(r => r.State === k).length;
     p.innerHTML = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "Agent of Record", "Date sold", "Effective date", "Carrier Portal Status in the CRM", "What the page found"],
       rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${r.Wrong ? `<span class="hl-red">${esc(r.Portal)}</span> <span class="muted small">CRM says ${esc(r.Agent)}</span>` : esc(r.Agent)}</td><td>${fmtDate(r.Sold)}</td><td>${fmtDate(r.Effective)}</td><td><span class="tag2 t-grey">Not on Carrier Portal</span></td><td>${r.State === "now" ? `${statusTag(r.Status)} <span class="small muted">${r.Manual ? "entered by you" : "on " + esc(r.PortalFile) + "'s portal now"}, goes into the result file and CSV</span>` : r.State === "still" ? '<span class="tag2 t-red">Still not on the portal</span>' : `<span class="tag2 t-amber">Not checked yet</span> <span class="small muted">import ${esc(r.Agent)}'s portal file</span>`}</td></tr>`),
-      `Customers whose Carrier Portal Status in the CRM file is <b>Not on Carrier Portal</b>: <b>${n("now")}</b> are on the portal now, <b>${n("still")}</b> are still not on it, <b>${n("wait")}</b> are not checked yet. Import each Agent of Record's portal file to check them (Aetna: the Approved and the Pending report).`);
+      `Customers whose Carrier Portal Status in the CRM file is <b>Not on Carrier Portal</b> and who are still not found: <b>${n("still")}</b> are still not on the portal, <b>${n("wait")}</b> are not checked yet.${n("now") ? ` The <b>${n("now")}</b> found on the portal now are left out here; they are in <b>Matched</b> and go into the result file and CSV with their new status.` : ""} Import each Agent of Record's portal file to check them (Aetna: the Approved and the Pending report).`);
   } else if (tab === "history") {
     const all = historyRows(), founds = [...new Set(all.map(h => h.Found).filter(Boolean))].sort().reverse(); if (histFound !== "All" && !founds.includes(histFound)) histFound = "All";
     const pick = all.filter(h => (histList === "All" || h.List === histList) && (histState === "All" || h.State === histState) && (histFound === "All" || h.Found === histFound));
@@ -1440,7 +1440,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "7.9.3";
+const APP_VERSION = "7.9.4";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
