@@ -296,7 +296,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
     <div class="card">
       <div class="step-h"><span class="step-n">1</span><h2>Import today's CRM file</h2><span class="ur"><button class="mini undo" title="Undo the last change (Ctrl+Z)">&#8630; Undo</button><button class="mini redo" title="Redo (Ctrl+Y)">Redo &#8631;</button></span></div>
       <div class="muted small">The CRM MAPD Review export. It is only read, never changed.</div>
-      <div class="drop" id="dropCrm" tabindex="0" role="button" aria-label="Choose the CRM file, or drop it here"><b>Choose the CRM file</b> or drop it here</div>
+      <div class="drop" id="dropCrm" tabindex="0" role="button" aria-label="Choose the CRM files, or drop them here"><b>Choose the CRM file(s)</b> or drop them here<br><span class="muted">Aetna, Humana and UHC together is fine</span></div>
       <div class="loaded" id="crmList"></div>
     </div>
     <div class="card">
@@ -306,7 +306,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
       <div class="chips" id="agentChips" aria-label="Portal files imported"></div>
     </div>
   </section>
-  <input type="file" id="fileCrm" accept=".xls,.xlsx,.csv" hidden>
+  <input type="file" id="fileCrm" accept=".xls,.xlsx,.csv" multiple hidden>
   <input type="file" id="filePortal" accept=".xls,.xlsx,.csv" multiple hidden>
 
   <!-- step 3 -->
@@ -330,7 +330,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 8.0 &middot; Dec 4, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 8.1 &middot; Dec 4, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -1209,16 +1209,18 @@ async function importFiles(files, step) {
     if (typeof XLSX === "undefined") { await modal("Can't read Excel files", "The page needs an internet connection to load its Excel reader. Check the connection and reload the page.", [["OK", 1, "primary"]]); return; }
     write(`Reading ${files.length} file(s)...`);
     const inputs = []; for (const f of files) { try { inputs.push(await readInput(f)); } catch (e) { inputs.push({ name: f.name, kind: "ERR:" + e.message }); } }
-    const exports = [], ignored = []; let crm = null; const maxAge = Math.max(0, Number(S.maxAge) || 0);
+    // v8.1: several CRM files at once (e.g. the Aetna, Humana and UHC CRM files together) - each one loads its carriers
+    const exports = [], ignored = [], crms = []; let crm = null; const maxAge = Math.max(0, Number(S.maxAge) || 0);
     for (const f of inputs) {
       if (f.kind.startsWith("ERR:")) { ignored.push(`${f.name}\n   couldn't be read (${f.kind.slice(4)}).`); continue; }
       if (!f.kind) { ignored.push(`${f.name}\n   is not a CRM file or a Humana / UHC / Aetna portal export.`); continue; }
-      if (f.kind === "CRM") { if (step === 2) { ignored.push(`${f.name}\n   is a CRM file. Use step 1 for it.`); continue; } if (crm) continue; crm = f; if (f.isResult && !await modal("This is a result file, not the CRM export", `${f.name} was made by this page. Its Agent of Record and status columns already have the page's changes and your edits in them, so checking it again can give confusing results.\n\nFor a normal check, use the CRM MAPD Review export instead.`, [["Don't use it", false], ["Use it anyway", true]])) { crm = null; write(`  ${f.name} - not used (result file)`); continue; } write(`  ${f.name} - CRM file (${Object.entries(f.crmCarriers).map(([k, v]) => k + " " + v).join(", ")})`); continue; }
+      if (f.kind === "CRM") { if (step === 2) { ignored.push(`${f.name}\n   is a CRM file. Use step 1 for it.`); continue; } crm = f; if (f.isResult && !await modal("This is a result file, not the CRM export", `${f.name} was made by this page. Its Agent of Record and status columns already have the page's changes and your edits in them, so checking it again can give confusing results.\n\nFor a normal check, use the CRM MAPD Review export instead.`, [["Don't use it", false], ["Use it anyway", true]])) { crm = null; write(`  ${f.name} - not used (result file)`); continue; } write(`  ${f.name} - CRM file (${Object.entries(f.crmCarriers).map(([k, v]) => k + " " + v).join(", ")})`); crms.push(f); crm = null; continue; }
       if (step === 1) { ignored.push(`${f.name}\n   is a portal export. Use step 2 for it.`); continue; }
       const [y, m, d] = f.fileDate.split("-").map(Number); const age = Math.round((new Date(new Date().toDateString()) - new Date(y, m - 1, d)) / 864e5);
       if (age > maxAge || age < 0) { ignored.push(`${f.name}\n   is dated ${longDate(f.fileDate)} (${f.dateFrom}), ` + (age < 0 ? "which is in the future." : `${age} days old. Only exports from the last ${maxAge} days are used.`)); continue; }
       if (!f.agent) {
-        const gs = guessAgent(f, (crm && crm.crmCarriers[f.kind] ? crm.grid : CRM[f.kind] && CRM[f.kind].grid) || null);
+        const cx = crms.slice().reverse().find(x => x.crmCarriers[f.kind]);
+        const gs = guessAgent(f, (cx ? cx.grid : CRM[f.kind] && CRM[f.kind].grid) || null);
         if (gs.sure) { f.agent = gs.agent; write(`  ${f.name} - agent worked out from the CRM: ${gs.agent} (${gs.n} of ${gs.of} customers)`); }
         else { const a = await askAgent(f, gs.agent); if (!a) { write(`  ${f.name} - skipped (no agent picked)`); continue; } f.agent = a; }
       }
@@ -1228,10 +1230,15 @@ async function importFiles(files, step) {
     const aetnaNotes = [];
     for (const { name, reps } of Object.values(ag)) if (!(reps.has("Approved") && reps.has("Pending"))) { const have = [...reps][0] || "Approved", other = have === "Approved" ? "Pending" : "Approved"; if (!hasRecentAetna(name, other)) aetnaNotes.push(`${name}: only the ${have} report was added. Add the ${other} report too.`); }
     if (ignored.length) await modal("Some files were not used", ignored.join("\n\n") + `\n\nToday is ${longDate(todayIso())}.`, [["OK", 1, "primary"]]);
-    if (crm) {
-      if (!Object.keys(crm.crmCarriers).length) { await modal("No Humana, UHC or Aetna customers", `${crm.name} has no customers for these carriers.`, [["OK", 1, "primary"]]); crm = null; }
-      else { const d = new Date(); const loaded = `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-        for (const c of Object.keys(crm.crmCarriers)) {
+    const loadedCrms = [], usedFor = {};
+    for (crm of crms) {
+      if (!Object.keys(crm.crmCarriers).length) { await modal("No Humana, UHC or Aetna customers", `${crm.name} has no customers for these carriers.`, [["OK", 1, "primary"]]); continue; }
+      // a carrier in more than one of the files: the file with the most customers of that carrier is used for it
+      const owner = c => crms.reduce((b, o) => (o.crmCarriers[c] || 0) > (b.crmCarriers[c] || 0) ? o : b);
+      const mine = Object.keys(crm.crmCarriers).filter(c => owner(c) === crm);
+      if (!mine.length) continue; loadedCrms.push(crm); for (const c of mine) usedFor[c] = crm.name;
+      { const d = new Date(); const loaded = `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+        for (const c of mine) {
           // same file imported again -> reuse its saved entry (keeps what you did on it); otherwise save it as a new one
           const same = LIB.find(e => e.carrier === c && e.name === crm.name && JSON.stringify(e.grid) === JSON.stringify(crm.grid));
           const e = same || { id: "crm" + Date.now() + Math.random().toString(36).slice(2, 6), carrier: c, name: crm.name, grid: crm.grid, agentTotals: crm.crmAgents[c] || {}, noPortal: [], ...crmDays(crm.grid, c) };
@@ -1241,12 +1248,12 @@ async function importFiles(files, step) {
     }
     if (exports.length) { importExports(exports).forEach(write); }
     // check every carrier that has a CRM file and was touched now, against every agent whose export is in the list
-    const plan = CARRIERS.filter(c => CRM[c] && ((crm && c in crm.crmCarriers) || exports.some(x => x.kind === c))); LATE_FOUND = [];
+    const plan = CARRIERS.filter(c => CRM[c] && (c in usedFor || exports.some(x => x.kind === c))); LATE_FOUND = [];
     for (const c of plan) { const agents = checkAgents(c); if (!agents.length) continue; const { log, model } = compare(c, agents); log.forEach(write); if (model) { RESULTS[c] = model; Object.assign(CRM[c].stats, LAST_STATS); } }
     const notCrm = [...new Set(exports.filter(x => !CRM[x.kind]).map(x => x.kind))];
     COUNT_ZERO = true; persist(); render();
     const msg = [];
-    if (crm) msg.push(`CRM file loaded: ${crm.name}.` + (plan.some(c => RESULTS[c]) ? "" : " Now import the agents' portal exports (step 2)."));
+    if (loadedCrms.length) msg.push((loadedCrms.length > 1 ? `${loadedCrms.length} CRM files loaded: ` + CARRIERS.filter(c => usedFor[c]).map(c => `${c} - ${usedFor[c]}`).join("; ") : `CRM file loaded: ${loadedCrms[0].name}`) + "." + (plan.some(c => RESULTS[c]) ? "" : " Now import the agents' portal exports (step 2)."));
     if (exports.length) msg.push(`${exports.length} portal export(s) added.`);
     if (notCrm.length) msg.push(`No ${notCrm.join(" / ")} CRM file yet. Import it in step 1 to check these exports.`);
     if (aetnaNotes.length) msg.push(...aetnaNotes);
@@ -1474,7 +1481,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "8.0";
+const APP_VERSION = "8.1";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
