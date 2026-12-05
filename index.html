@@ -327,11 +327,11 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
     <span class="dl-h">Download</span>
     <button class="btn primary" id="btnResult" disabled>Download result file (Excel)</button>
     <button class="btn green" id="btnCsv" disabled>Export CSV for CRM import</button>
-    <button class="btn" id="btnMissing" disabled>Download missing lists (Excel)</button>
+    <button class="btn" id="btnMissing" disabled title="One Excel file: Not found on portal + Not found in CRM + Still not on Carrier Portal, for the carrier(s) selected">Download missing lists (Excel)</button>
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 8.3 &middot; Dec 4, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 8.4 &middot; Dec 4, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -1038,7 +1038,7 @@ function render() {
   if (STORAGE_NOTES.length) { $("status").textContent = STORAGE_NOTES.splice(0).join(" "); }
   renderPanel();
   $("btnResult").disabled = $("btnCsv").disabled = !Object.keys(RESULTS).some(c => shows(c));
-  $("btnMissing").disabled = !Object.keys(RESULTS).some(c => shows(c)) && !ADDED.length;
+  $("btnMissing").disabled = !Object.keys(RESULTS).some(c => shows(c)) && !ADDED.length && !ncp.length;
 }
 function filterRows(rows, keys) { const q = $("search").value.trim().toLowerCase(); return q ? rows.filter(r => keys.some(k => String(r[k] ?? "").toLowerCase().includes(q))) : rows; }
 function table(head, rows, explain) {
@@ -1314,14 +1314,21 @@ $("btnMissing").onclick = () => {
     rows.push(["Not found on portal (in CRM, not in any portal file)", r.Carrier, r.Customer, r.Portal || r.Agent, r.Agent, r.Policy, fmtDate(d(g[1]) || r.Sold), fmtDate(d(g[8]) || r.Effective), man ? man.Status : str(g[10]), "", "", str(g[7]), "", "", "", str(g[2]), str(g[3]), str(g[9]), str(g[11]), str(g[12]), str(g[13]), "", "", "", man ? man.Note || "" : "", [man ? "status" : "", OVR[ovKey(r.Carrier, r.Policy)] ? "agent" : ""].filter(Boolean).join(", "), ""]);
   }
   for (const m of notInCrmRows()) rows.push(["Not found in CRM (on the portal, not in the CRM file)", m.Carrier, m.Customer, m.Agent, "", "", fmtDate(m.Signed), fmtDate(m.Effective), m.Status, m.PortalStatus || "", m.Reason || "", m.Medicare || "", m.MemberID || "", m.AppID || "", fmtDate(m.DOB || ""), "", "", "", "", "", "", m.Added ? "" : m.OrigAgent || "", m.Report || "", m.Exported ? fmtDate(String(m.Exported).slice(0, 10)) : "", m.Note || "", m.Added ? "added by you" : m.Edited ? "edited" : "", m.Done ? "Yes" : ""]);
-  if (!rows.length) { $("status").textContent = "Both missing lists are empty, so there is nothing to download."; return; }
+  // v8.4: customers the CRM has as Not on Carrier Portal who are still not on the portal (or whose agent's portal file isn't in yet)
+  for (const r of notCpRows().filter(r => r.State !== "now")) {
+    const g = (CRM[r.Carrier] && CRM[r.Carrier].grid || []).find(x => str(x[0]) === r.Policy) || [];
+    rows.push([r.State === "still" ? "Still not on Carrier Portal (checked - not on the portal)" : "Not on Carrier Portal - not checked yet (no portal file from the agent)", r.Carrier, r.Customer, r.Portal || r.Agent, r.Agent, r.Policy, fmtDate(d(g[1]) || r.Sold), fmtDate(d(g[8]) || r.Effective), str(g[10]), "", "", str(g[7]), "", "", "", str(g[2]), str(g[3]), str(g[9]), str(g[11]), str(g[12]), str(g[13]), r.PortalFile || "", "", "", "", "", ""]);
+  }
+  if (!rows.length) { $("status").textContent = "The missing lists are empty, so there is nothing to download."; return; }
+  { const ord = s => s.startsWith("Not found on portal") ? 0 : s.startsWith("Not found in CRM") ? 1 : 2; rows.sort((a, b) => ord(a[0]) - ord(b[0]) || a[1].localeCompare(b[1]) || String(a[3]).localeCompare(String(b[3])) || String(a[2]).localeCompare(String(b[2]))); }
   const ws = XLSX.utils.aoa_to_sheet([H, ...rows]);
   H.forEach((_, c) => { const a = XLSX.utils.encode_cell({ r: 0, c }); ws[a].s = { font: { bold: true }, fill: { patternType: "solid", fgColor: { rgb: "D6DCE4" } } }; });
-  rows.forEach((row, i) => { const fill = row[0].startsWith("Not found on portal") ? "FDECEA" : "EAF1FD"; for (let c = 0; c < 3; c++) { const a = XLSX.utils.encode_cell({ r: i + 1, c }); if (ws[a]) ws[a].s = { fill: { patternType: "solid", fgColor: { rgb: fill } } }; } });
+  rows.forEach((row, i) => { const fill = row[0].startsWith("Not found on portal") ? "FDECEA" : row[0].startsWith("Not found in CRM") ? "EAF1FD" : "FFF1D6"; for (let c = 0; c < 3; c++) { const a = XLSX.utils.encode_cell({ r: i + 1, c }); if (ws[a]) ws[a].s = { fill: { patternType: "solid", fgColor: { rgb: fill } } }; } });
   ws["!cols"] = H.map((h, i) => ({ wch: i === 0 ? 44 : Math.max(12, Math.min(28, h.length + 2)) })); ws["!autofilter"] = { ref: ws["!ref"] }; ws["!freeze"] = { xSplit: 0, ySplit: 1 };
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Missing lists");
   const name = `MAPD Missing lists ${carrierView === "All" ? "All carriers" : carrierView}${dateView === "All" ? "" : " " + dateLabel(dateView).replace(/\//g, ".")}.xlsx`;
-  XLSX.writeFile(wb, name); $("status").textContent = `${name} saved: ${rows.length} customers.`;
+  const cnt = k => rows.filter(r => r[0].startsWith(k)).length;
+  XLSX.writeFile(wb, name); $("status").textContent = `${name} saved: ${rows.length} customers (Not found on portal ${cnt("Not found on portal")}, Not found in CRM ${cnt("Not found in CRM")}, Still not on Carrier Portal ${cnt("Still not")}, Not on Carrier Portal not checked yet ${cnt("Not on Carrier Portal - not")}).`;
 };
 // ---------- Missing history -> Excel, every detail ----------
 function exportHistory(rows, what) {
@@ -1504,7 +1511,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "8.3";
+const APP_VERSION = "8.4";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
