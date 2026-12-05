@@ -317,6 +317,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
   <div class="bar">
     <div class="pills" id="carrierPills" role="group" aria-label="Carrier"></div>
     <label class="small muted" style="display:flex;align-items:center;gap:6px">Date sold <select id="dateSel"></select></label>
+    <span id="dateRange" class="small muted" style="display:none;align-items:center;gap:6px"><span id="dateRangePick">From</span> <input type="date" id="dateFrom" aria-label="Date sold from"> to <input type="date" id="dateTo" aria-label="Date sold to"></span>
     <label class="small muted" style="display:flex;align-items:center;gap:6px" title="Only work with customers whose Carrier Portal Status in the CRM file is this">CRM status <select id="statusSel"></select></label>
     <input type="search" id="search" placeholder="Search name, agent, policy #" aria-label="Search by customer name, agent or policy number" title="Search (shortcut: /)">
   </div>
@@ -331,7 +332,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 8.4 &middot; Dec 4, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 8.5 &middot; Dec 4, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -880,8 +881,10 @@ const fmtDate = d => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ""); return
 // ---------- data for the screen ----------
 // v7.9: "Up to" a date - every customer sold / signed on or before it (no date = still shown); the choice is remembered
 let dateView = S.dateView || "All", foundView = "All", histFound = "All", histList = "All", histState = "Open";
-const onDate = d => dateView === "All" || (dateView.startsWith("<=") ? !d || !/^\d{4}-/.test(d) || d <= dateView.slice(2) : d === dateView);
-const dateLabel = v => v.startsWith("<=") ? "up to " + fmtDate(v.slice(2)) : fmtDate(v);
+// v8.5: a date range "2026-11-02..2026-11-29" = every customer sold / signed from the first date through the second (both included)
+const isRange = v => /^\d{4}-\d\d-\d\d\.\.\d{4}-\d\d-\d\d$/.test(v);
+const onDate = d => dateView === "All" || (isRange(dateView) ? /^\d{4}-/.test(d || "") && d >= dateView.slice(0, 10) && d <= dateView.slice(12) : dateView.startsWith("<=") ? !d || !/^\d{4}-/.test(d) || d <= dateView.slice(2) : d === dateView);
+const dateLabel = v => isRange(v) ? fmtDate(v.slice(0, 10)) + " to " + fmtDate(v.slice(12)) : v.startsWith("<=") ? "up to " + fmtDate(v.slice(2)) : fmtDate(v);
 // "Not found on portal" = not in any portal file AND its Carrier Portal Status is still blank in the CRM (already filled ones are left out)
 const needsPortal = r => r.Result === "Not found" && !str(r.Crm);
 // v8.2: "CRM status" filter - only the customers whose Carrier Portal Status in the CRM file is the one picked ("__blank" = still blank). Remembered.
@@ -1004,10 +1007,14 @@ function render() {
   // carrier pills
   $("carrierPills").innerHTML = ["All", ...CARRIERS].map(c => `<button class="pill-btn${c === carrierView ? " on" : ""}" data-c="${c}" aria-pressed="${c === carrierView}">${c === "All" ? "All carriers" : c}</button>`).join("");
   $("carrierPills").querySelectorAll("button").forEach(b => b.onclick = () => { carrierView = b.dataset.c; render(); });
-  const ds = allDates(); if (dateView !== "All" && !dateView.startsWith("<=") && !ds.includes(dateView)) dateView = "All";
+  const ds = allDates(); if (dateView !== "All" && !dateView.startsWith("<=") && !isRange(dateView) && !ds.includes(dateView)) dateView = "All";
   const upTo = [...new Set([...ds, ...(dateView.startsWith("<=") ? [dateView.slice(2)] : [])])].sort().reverse();
-  $("dateSel").innerHTML = `<option value="All">All dates</option><optgroup label="Up to and including">` + upTo.map(d => `<option value="<=${d}"${"<=" + d === dateView ? " selected" : ""}>Up to ${fmtDate(d)}</option>`).join("") + `</optgroup><optgroup label="One day only">` + ds.map(d => `<option value="${d}"${d === dateView ? " selected" : ""}>${fmtDate(d)}</option>`).join("") + "</optgroup>";
-  $("dateSel").onchange = () => { dateView = $("dateSel").value; S.dateView = dateView; persist(); render(); };
+  { const rng = isRange(dateView), lo = ds.length ? ds[ds.length - 1] : "", hi = ds.length ? ds[0] : "";
+    $("dateRange").style.display = rng ? "flex" : "none"; $("dateFrom").value = rng ? dateView.slice(0, 10) : (S.rangeFrom || lo); $("dateTo").value = rng ? dateView.slice(12) : (S.rangeTo || hi);
+    const setRange = () => { let a = $("dateFrom").value, b = $("dateTo").value; if (!a || !b) return; if (a > b) [a, b] = [b, a]; S.rangeFrom = a; S.rangeTo = b; dateView = a + ".." + b; S.dateView = dateView; persist(); render(); };
+    $("dateFrom").onchange = $("dateTo").onchange = setRange; $("dateRangePick").__set = setRange; }
+  $("dateSel").innerHTML = `<option value="All">All dates</option><option value="__range"${isRange(dateView) ? " selected" : ""}>From - to (pick the dates)${isRange(dateView) ? ": " + dateLabel(dateView) : ""}</option><optgroup label="Up to and including">` + upTo.map(d => `<option value="<=${d}"${"<=" + d === dateView ? " selected" : ""}>Up to ${fmtDate(d)}</option>`).join("") + `</optgroup><optgroup label="One day only">` + ds.map(d => `<option value="${d}"${d === dateView ? " selected" : ""}>${fmtDate(d)}</option>`).join("") + "</optgroup>";
+  $("dateSel").onchange = () => { if ($("dateSel").value === "__range") { $("dateRange").style.display = "flex"; $("dateRangePick").__set(); return; } dateView = $("dateSel").value; S.dateView = dateView; persist(); render(); };
   { const sc = statusChoices(); if (statusView !== "All" && statusView !== "__blank" && !sc.list.some(x => x[0] === statusView)) statusView = "All";
     $("statusSel").innerHTML = `<option value="All">All statuses</option><option value="__blank"${statusView === "__blank" ? " selected" : ""}>(blank - not filled yet) (${sc.blank})</option>` + sc.list.map(([k, l, n]) => `<option value="${esc(k)}"${k === statusView ? " selected" : ""}>${esc(l)} (${n})</option>`).join("");
     $("statusSel").classList.toggle("on", statusView !== "All"); $("statusSel").style.outline = statusView !== "All" ? "2px solid #2563eb" : "";
@@ -1511,7 +1518,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "8.4";
+const APP_VERSION = "8.5";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
