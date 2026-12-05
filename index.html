@@ -332,7 +332,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 8.5 &middot; Dec 4, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 8.6 &middot; Dec 4, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -1070,7 +1070,8 @@ function renderPanel() {
     const all = notCpRows(), rows = filterRows(all.filter(r => r.State !== "now"), ["Customer", "Agent", "Policy", "Status", "Portal"]), n = k => all.filter(r => r.State === k).length;
     p.innerHTML = table([...(car ? ["Carrier"] : []), "Customer", "CRM Policy #", "Agent of Record", "Date sold", "Effective date", "Carrier Portal Status in the CRM", "What the page found"],
       rows.map(r => `<tr>${car ? `<td>${r.Carrier}</td>` : ""}<td><b>${esc(r.Customer)}</b></td><td>${esc(r.Policy)}</td><td>${r.Wrong ? `<span class="hl-red">${esc(r.Portal)}</span> <span class="muted small">CRM says ${esc(r.Agent)}</span>` : esc(r.Agent)}</td><td>${fmtDate(r.Sold)}</td><td>${fmtDate(r.Effective)}</td><td><span class="tag2 t-grey">Not on Carrier Portal</span></td><td>${r.State === "now" ? `${statusTag(r.Status)} <span class="small muted">${r.Manual ? "entered by you" : "on " + esc(r.PortalFile) + "'s portal now"}, goes into the result file and CSV</span>` : r.State === "still" ? '<span class="tag2 t-red">Still not on the portal</span>' : `<span class="tag2 t-amber">Not checked yet</span> <span class="small muted">import ${esc(r.Agent)}'s portal file</span>`}</td></tr>`),
-      `Customers whose Carrier Portal Status in the CRM file is <b>Not on Carrier Portal</b> and who are still not found: <b>${n("still")}</b> are still not on the portal, <b>${n("wait")}</b> are not checked yet.${n("now") ? ` The <b>${n("now")}</b> found on the portal now are left out here; they are in <b>Matched</b> and go into the result file and CSV with their new status.` : ""} Import each Agent of Record's portal file to check them (Aetna: the Approved and the Pending report).`);
+      `Customers whose Carrier Portal Status in the CRM file is <b>Not on Carrier Portal</b> and who are still not found: <b>${n("still")}</b> are still not on the portal, <b>${n("wait")}</b> are not checked yet.${n("now") ? ` The <b>${n("now")}</b> found on the portal now are left out here; they are in <b>Matched</b> and go into the result file and CSV with their new status.` : ""} Import each Agent of Record's portal file to check them (Aetna: the Approved and the Pending report). <button class="btn" id="btnNcp" style="padding:6px 12px;font-size:13px;margin-left:6px">Download this list (Excel)</button>`);
+    $("btnNcp").onclick = () => exportNotCp(rows);
   } else if (tab === "history") {
     const all = historyRows(), founds = [...new Set(all.map(h => h.Found).filter(Boolean))].sort().reverse(); if (histFound !== "All" && !founds.includes(histFound)) histFound = "All";
     const pick = all.filter(h => (histList === "All" || h.List === histList) && (histState === "All" || h.State === histState) && (histFound === "All" || h.Found === histFound));
@@ -1337,6 +1338,21 @@ $("btnMissing").onclick = () => {
   const cnt = k => rows.filter(r => r[0].startsWith(k)).length;
   XLSX.writeFile(wb, name); $("status").textContent = `${name} saved: ${rows.length} customers (Not found on portal ${cnt("Not found on portal")}, Not found in CRM ${cnt("Not found in CRM")}, Still not on Carrier Portal ${cnt("Still not")}, Not on Carrier Portal not checked yet ${cnt("Not on Carrier Portal - not")}).`;
 };
+// v8.6: the Not on Carrier Portal tab -> Excel (the rows shown: still not on the portal + not checked yet)
+function exportNotCp(rows) {
+  if (!rows.length) { $("status").textContent = "Nothing in this list to download."; return; }
+  const H = ["Carrier", "Customer", "CRM Policy #", "Agent of Record", "Date Sold", "Effective Date", "Carrier Portal Status in the CRM", "What the page found", "Medicare Number", "Selling Agent", "Enrollment Agent", "Plan ID / Policy #", "MARX / Policy Status", "Submitted for Payment", "Expected Payment From"];
+  const d = v => isD(v) ? v.d : str(v);
+  const data = rows.map(r => { const g = (CRM[r.Carrier] && CRM[r.Carrier].grid || []).find(x => str(x[0]) === r.Policy) || [];
+    return [r.Carrier, r.Customer, r.Policy, r.Wrong ? `${r.Portal} (CRM says ${r.Agent})` : r.Agent, fmtDate(d(g[1]) || r.Sold), fmtDate(d(g[8]) || r.Effective), str(g[10]) || "Not on Carrier Portal", r.State === "still" ? "Still not on the portal" : `Not checked yet - import ${r.Agent}'s portal file`, str(g[7]), str(g[2]), str(g[3]), str(g[9]), str(g[11]), str(g[12]), str(g[13])]; });
+  const ws = XLSX.utils.aoa_to_sheet([H, ...data]);
+  H.forEach((_, c) => { const a = XLSX.utils.encode_cell({ r: 0, c }); ws[a].s = { font: { bold: true }, fill: { patternType: "solid", fgColor: { rgb: "D6DCE4" } } }; });
+  data.forEach((row, i) => { const fill = row[7].startsWith("Still") ? "FDECEA" : "FFF1D6"; for (let c = 0; c < H.length; c++) { const a = XLSX.utils.encode_cell({ r: i + 1, c }); if (ws[a]) ws[a].s = { fill: { patternType: "solid", fgColor: { rgb: fill } } }; } });
+  ws["!cols"] = H.map(h => ({ wch: Math.max(12, Math.min(30, h.length + 2)) })); ws["!autofilter"] = { ref: ws["!ref"] }; ws["!freeze"] = { xSplit: 0, ySplit: 1 };
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Not on Carrier Portal");
+  const name = `Still not on Carrier Portal ${carrierView === "All" ? "All carriers" : carrierView}${dateView === "All" ? "" : " " + dateLabel(dateView).replace(/\//g, ".")}.xlsx`;
+  XLSX.writeFile(wb, name); $("status").textContent = `${name} saved: ${data.length} customers (${data.filter(r => r[7].startsWith("Still")).length} still not on the portal, ${data.filter(r => !r[7].startsWith("Still")).length} not checked yet).`;
+}
 // ---------- Missing history -> Excel, every detail ----------
 function exportHistory(rows, what) {
   if (!rows.length) { $("status").textContent = "Nothing in this list to download."; return; }
@@ -1518,7 +1534,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "8.5";
+const APP_VERSION = "8.6";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
