@@ -332,7 +332,7 @@ header .nav{position:relative}header .nav a{position:relative;z-index:1}header .
     <span class="small" id="status" role="status" aria-live="polite"></span>
   </div>
   <details class="log"><summary>Details of the last import</summary><div id="log">Nothing imported yet.</div></details>
-  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 8.9 &middot; Dec 4, 2026</div>
+  <div class="privacy">Files are read inside this page on your computer and are never uploaded. What the page remembers stays in this browser only.<br>Version 9.0 &middot; Dec 4, 2026</div>
 </main>
 
 <main class="wrap" id="marxView" hidden>
@@ -684,7 +684,7 @@ function compare(carrier, agents) {
     for (let i = MISS.length - 1; i >= 0; i--) { const m = MISS[i]; if (m.Type === "Missing from the CRM" && m.Carrier === carrier && m.CrmFile === cf.name && m.State !== "Resolved" && m.Found === (cf.loaded ? iso(cf.loaded.split(" ")[0]) : todayIso())) MISS.splice(i, 1); } }
   if (crmDays.size && !cf.partial) {
     const crmAll = all.filter(o => o.Car === CT), libAll = libRows(CT, cf.name);
-    onlyPortal = book.filter(b => !matched.has(b.Key) && !isDupApp(b) && crmDays.has(b.SignedDate) && !crmHit(b.Customer, b.MedicareNumber, crmAll) && !crmHit(b.Customer, b.MedicareNumber, libAll) && !doneBefore(seen.names[b.Customer]) && !(b.MedicareNumber && doneBefore(seen.meds[b.MedicareNumber])) && (!focus || has(b.PortalAgent)))
+    onlyPortal = book.filter(b => !matched.has(b.Key) && !isDupApp(b) && !isSuppApp(b) && crmDays.has(b.SignedDate) && !crmHit(b.Customer, b.MedicareNumber, crmAll) && !crmHit(b.Customer, b.MedicareNumber, libAll) && !doneBefore(seen.names[b.Customer]) && !(b.MedicareNumber && doneBefore(seen.meds[b.MedicareNumber])) && (!focus || has(b.PortalAgent)))
       .filter((b, i, a) => a.findIndex(x => x.Customer === b.Customer && x.PortalAgent === b.PortalAgent) === i)
       .sort((a, b) => (a.PortalAgent + a.Customer).localeCompare(b.PortalAgent + b.Customer));
   }
@@ -768,9 +768,14 @@ function compare(carrier, agents) {
 
 // v8.9: a portal application denied as a duplicate means the customer has another application (the real one), so it is not a missing sale
 const isDupApp = b => /duplicate/i.test([b.Status, b.PortalStatus, b.StatusReason, b.PortalRaw, b.Reason, b.Details].map(x => x == null ? "" : String(x)).join(" "));
+// v9.0: only MAPD plans count - a Medicare Supplement (UHC "MDSUP", Medigap, "Med Supp") on the portal is never a missing MAPD sale
+const SUPP_RE = /\bmdsup\b|med\s*supp|medicare\s+supplement|medigap|\bsupplement\b/i;
+const isSuppApp = b => { const raw = b.Raw || b.PortalColumns || {}; return SUPP_RE.test([raw["Product"], raw["Plan Type"], raw["SalesProduct"], raw["Plan Name"], raw["CoverageType"], b.Plan].map(x => x == null ? "" : String(x)).join(" | ")); };
 // the ones already on the Not found in CRM list from before: move them to History as Resolved
 function clearDupMissing() { let n = 0; const today = todayIso();
-  for (const m of MISS) if (m.Type === "Missing from the CRM" && m.State !== "Resolved" && m.State !== "Deleted" && isDupApp(m)) { m.State = "Resolved"; m.SeenOn = today; m.ResolvedOn = today; m.ResolvedHow = "left off: Denied - Duplicate on the portal (the customer has another application)"; n++; }
+  for (const m of MISS) if (m.Type === "Missing from the CRM" && m.State !== "Resolved" && m.State !== "Deleted") {
+    const dup = isDupApp(m), sup = !dup && isSuppApp(m); if (!dup && !sup) continue;
+    m.State = "Resolved"; m.SeenOn = today; m.ResolvedOn = today; m.ResolvedHow = dup ? "left off: Denied - Duplicate on the portal (the customer has another application)" : "left off: Medicare Supplement plan (not MAPD)"; n++; }
   return n; }
 
 // ======================= result file + CSV =======================
@@ -922,7 +927,8 @@ function notInCrmRows() {
   // every customer ever found on a portal but not in the CRM (all carriers, every CRM file and day) until it turns up in a CRM file, plus the ones from today's check and the ones you added
   const out = [], seen = new Set();
   const push = (c, r, m) => { const k = nicKey(c, r.Customer, r.Agent); if (seen.has(k)) return; seen.add(k); if (m && m.State === "Deleted") return; /* deleted by you - stays hidden */ const ed = NIC[k] || {};
-    out.push({ ...(m || {}), ...r, Carrier: c, Plan: planOf(c, portalRaw(c, r.Customer, r.Agent, m)), OrigAgent: r.Agent, Agent: ed.Agent || r.Agent, Status: ed.Status || r.Status, Note: ed.Note || "", Edited: !!NIC[k], Key: k, Done: !!m && m.State === "Seen", I: m ? MISS.indexOf(m) : -1, Found: m ? m.Found : "" }); };
+    const plan = planOf(c, portalRaw(c, r.Customer, r.Agent, m)); if (SUPP_RE.test(plan)) return;   // v9.0: Medicare Supplement - not MAPD
+    out.push({ ...(m || {}), ...r, Carrier: c, Plan: plan, OrigAgent: r.Agent, Agent: ed.Agent || r.Agent, Status: ed.Status || r.Status, Note: ed.Note || "", Edited: !!NIC[k], Key: k, Done: !!m && m.State === "Seen", I: m ? MISS.indexOf(m) : -1, Found: m ? m.Found : "" }); };
   for (const c of CARRIERS) {
     if (!shows(c)) continue;
     for (const m of MISS) if (m.Type === "Missing from the CRM" && m.Carrier === c && m.State !== "Resolved" && m.State !== "Deleted" && onDate(m.Date || "")) push(c, { Customer: m.Customer, Agent: m.Agent, Status: m.PortalStatus || (m.Details || "").replace(/^On .*?'s portal: /, "").split(",")[0], Signed: m.Date || "", Effective: m.Effective || "", Medicare: m.Medicare, MemberID: m.MemberID, AppID: m.AppID, DOB: m.DOB, PortalStatus: m.PortalRaw, Reason: m.Reason, Report: m.Report, Exported: m.PortalFileDate }, m);
@@ -1551,7 +1557,7 @@ function confirmWipe() { if (!window.confirm || !confirm("Clear the CRM files, p
 // on opening: rebuild the results from what this browser remembers
 function restore() { if (typeof XLSX === "undefined") return; for (const c of CARRIERS) { if (!CRM[c] || !CRM[c].grid) continue; const ag = checkAgents(c); if (!ag.length) continue; try { const { model } = compare(c, ag); if (model) RESULTS[c] = model; } catch (e) { console.error(e); } } }
 // always use the newest version of this page: browsers may keep an old copy for a few minutes
-const APP_VERSION = "8.9";
+const APP_VERSION = "9.0";
 (async () => {
   if (location.protocol !== "https:") return;
   try {
@@ -1574,7 +1580,7 @@ document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|TEXTARE
 document.addEventListener("keydown", e => { if (!(e.ctrlKey || e.metaKey) || !$("marxView").hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $("modal").classList.contains("on")) return; const k = e.key.toLowerCase(); if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); } });
 if (MOVE()) { const v = $("mainView").hidden ? $("marxView") : $("mainView"), cards = [...v.querySelectorAll(".steps > .card")], rest = cards.length ? [...v.children].filter(e => !e.matches(".steps") && e.offsetParent !== null) : [...v.children], ease = { y: 14, autoAlpha: 0, duration: 0.3, ease: "power2.out", clearProps: "opacity,visibility,transform" };
   const tl = gsap.timeline(); cards.forEach((c, i) => tl.from(c, { ...ease }, i * 0.08)); tl.from(rest, { ...ease }, cards.length * 0.08); }   // steps 1, 2, 3 fade up in turn (about 0.5s in all)
-tick(); setInterval(tick, 30000); restore(); syncLib(); { const nd = clearDupMissing(); if (nd) { persist(); STORAGE_NOTES.push(`${nd} Denied - Duplicate customer(s) taken off the Not found in CRM list (the customer has another application). They are in Missing history as Resolved.`); } } lastSaved = snapshot(); render();
+tick(); setInterval(tick, 30000); restore(); syncLib(); { const nd = clearDupMissing(); if (nd) { persist(); STORAGE_NOTES.push(`${nd} customer(s) taken off the Not found in CRM list (Denied - Duplicate, or a Medicare Supplement plan - only MAPD plans are listed). They are in Missing history as Resolved.`); } } lastSaved = snapshot(); render();
 window.__test = async (files, step) => { await importFiles(files, step); return $("log").textContent + "\nSTATUS: " + $("status").textContent; };
 window.__state = () => ({ summary: [...document.querySelectorAll("#summary .num")].map(b => b.querySelector(".l").textContent + "=" + b.querySelector(".v").dataset.n).join(" | "), tabs: [...document.querySelectorAll("#tabs .tab")].map(b => b.textContent).join(" | ") });
 window.__results = () => RESULTS; window.__build = m => buildWorkbook(m); window.__csv = m => csvFromModel(m); window.__setTab = (t, c) => { tab = t; if (c) carrierView = c; render(); return $("panel").innerText.slice(0, 1500); };
